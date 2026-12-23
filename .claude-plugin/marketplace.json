@@ -1,0 +1,8 @@
+{
+  "name": "phonedibs",
+  "description": "PhoneDibs by Zybee Labs: a phone for your agents.",
+  "owner": { "name": "Zybee Labs", "url": "https://zybee.ai" },
+  "plugins": [
+    { "name": "phonedibs", "source": "./plugin", "description": "A phone for your agents: one real Android phone, one queue, logins they can use but never see." }
+  ]
+}

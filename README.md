@@ -24,6 +24,11 @@ Two agents on one phone install over each other's app and tap into each other's 
 - **Agents sign in without seeing your password.** `dibs fill shop` types a stored login into the field with the cursor. Each login works only on the sites and in the apps you named, and the first time you have to allow it.
 - **Small.** The service uses about 2 MB and quits when nobody needs it. (`scripts/e2e.sh memory` measures it.)
 
+## Tell your agents
+
+- **Claude Code:** `/plugin install phonedibs --marketplace zybeelabs/phonedibs` (works once this repository is public)
+- **Codex and others:** `dibs skill` prints the instructions, for example for your `AGENTS.md`.
+
 ## Build
 
 Needs macOS 15 or later and Xcode.

@@ -8,7 +8,7 @@ app=.build/PhoneDibs.app
 rm -rf "$app" && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp .build/release/PhoneDibsApp "$app/Contents/MacOS/PhoneDibs"
 cp .build/release/dibs "$app/Contents/MacOS/dibs"
-cp vendor/scrcpy-server LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
+cp plugin/skills/phonedibs/SKILL.md vendor/scrcpy-server LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
 cat >"$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

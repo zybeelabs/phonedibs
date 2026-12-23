@@ -18,6 +18,7 @@ dibs: a phone for your agents
   dibs vault allow|today|deny ID  answer an agent that wants to sign in
   dibs pause / dibs resume      agents stop where they are / go on
   dibs kick                     take the phone away from the current agent
+  dibs skill                    instructions for an agent
 
   --as NAME      tells subagents of one session apart
   --wait SECONDS how long to wait (default 90)
@@ -49,6 +50,8 @@ func exec(_ command: [String], _ client: Client, wait: Double) -> Never {
     guard first.event == .granted else { fail(first.message ?? "not run", 75) }
     if let lost = first.message { FileHandle.standardError.write(Data("dibs: you had lost the phone (\(lost)); the screen may have changed\n".utf8)) }
 
+    // adb lists a phone once per cable and network; without a choice every adb command would fail.
+    if environment["ANDROID_SERIAL"] == nil, let phone = try? Adb.phones().first { setenv("ANDROID_SERIAL", phone.serial, 1) }
     let own = isatty(0) == 0  // with a terminal, the child stays in the foreground group
     guard let child = spawnProcess(command, flags: own ? POSIX_SPAWN_SETPGROUP : 0) else { fail("cannot run \(command[0])", 127) }
     childGroup = own ? -child : child
@@ -84,15 +87,17 @@ func exec(_ command: [String], _ client: Client, wait: Double) -> Never {
     exit(signalled == 0 ? (status >> 8) & 0xff : 128 + signalled)
 }
 
-/// Next to the app's resources, or in the source tree during development.
-func videoServer() throws -> Data {
+/// From the app's resources, or from the source tree during development.
+func resource(_ name: String, source: String) throws -> Data {
     let here = URL(fileURLWithPath: Bundle.main.executablePath ?? "").resolvingSymlinksInPath().deletingLastPathComponent()
-    var places = [here.appending(path: "../Resources/scrcpy-server")]
+    var places = [here.appending(path: "../Resources/\(name)")]
     var folder = here
-    for _ in 0..<5 { folder.deleteLastPathComponent(); places.append(folder.appending(path: "vendor/scrcpy-server")) }
-    guard let data = places.lazy.compactMap({ try? Data(contentsOf: $0) }).first else { throw PhoneError("scrcpy server missing; run scripts/fetch-scrcpy.sh") }
+    for _ in 0..<5 { folder.deleteLastPathComponent(); places.append(folder.appending(path: source)) }
+    guard let data = places.lazy.compactMap({ try? Data(contentsOf: $0) }).first else { throw PhoneError("\(name) is missing; please install PhoneDibs again") }
     return data
 }
+
+func videoServer() throws -> Data { try resource("scrcpy-server", source: "vendor/scrcpy-server") }
 
 func answer(_ reply: Reply) {
     guard reply.event == .ok else { fail(reply.message ?? "failed", reply.event == .busy ? 75 : reply.event == .revoked ? 70 : 1) }
@@ -193,6 +198,11 @@ case "fill":
     }
     answer(ask(r))
 case "vault": vault(arguments)
+case "skill":
+    do {
+        let text = String(decoding: try resource("SKILL.md", source: "plugin/skills/phonedibs/SKILL.md"), as: UTF8.self)
+        print(text.replacing(/\A---\n(.|\n)*?\n---\n+/, with: "", maxReplacements: 1))
+    } catch { fail(error.localizedDescription, 1) }
 case "shot":
     guard let file = arguments.first else { fail("shot needs a file", 2) }
     do {

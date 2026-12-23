@@ -1,0 +1,7 @@
+{
+  "name": "phonedibs",
+  "version": "0.1.0",
+  "description": "A phone for your agents: one real Android phone, one queue, logins they can use but never see.",
+  "author": { "name": "Zybee Labs", "url": "https://zybee.ai" },
+  "license": "MIT"
+}
