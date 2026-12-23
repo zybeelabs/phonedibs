@@ -72,7 +72,11 @@ final class Service: @unchecked Sendable {
             while connections == 0, broker.lease == nil, broker.queue.isEmpty { changed.wait(until: Date() + 5) }
             changed.unlock()
             if let phone = try? Adb.phones().first, let touches = try? TouchSensor.open(phone.serial) {
-                while touches.readSome() != nil {
+                var rest = ""
+                while let more = touches.readSome() {
+                    let lines = (rest + String(decoding: more, as: UTF8.self)).split(separator: "\n", omittingEmptySubsequences: false)
+                    rest = String(lines.last?.suffix(200) ?? "")
+                    guard lines.dropLast().contains(where: TouchSensor.isTouch) else { continue }
                     changed.withLock {
                         broker.touched(now: uptime())
                         changed.broadcast()

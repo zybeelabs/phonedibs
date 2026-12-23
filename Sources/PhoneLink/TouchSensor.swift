@@ -7,6 +7,14 @@ public enum TouchSensor {
         return try Adb.open(serial, "shell:getevent -q \(device)")
     }
 
+    /// Lines look like `0003 0035 000001f4`. Only finger positions and contact count: when the screen wakes up,
+    /// the same sensor reports special keys that nobody pressed.
+    public static func isTouch(_ line: some StringProtocol) -> Bool {
+        let words = line.split(whereSeparator: \.isWhitespace).suffix(3)
+        guard words.count == 3, let type = words.first, let code = words.dropFirst().first else { return false }
+        return type == "0003" && ["0035", "0036", "0039"].contains(code) || type == "0001" && code == "014a"
+    }
+
     /// The touchscreen, not a pen or touchpad: multi-touch and directly on the display.
     static func find(in listing: String) -> String? {
         listing.components(separatedBy: "add device").first {

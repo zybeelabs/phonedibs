@@ -64,3 +64,8 @@ func tooWideOrBrokenSitesAreRefused(site: String) { #expect(entry(sites: [site])
     #expect(Field.parse(dump("0")).app == nil)
     #expect(Field.parse("mInputEditorInfo: inputType=0x81 packageName=a.b").app == nil)
 }
+
+@Test func wakingUpIsNotATouch() {
+    for line in ["0001 01c7 00000001", "0000 0000 00000000", "0001 01c7 00000000\r", "", "0003"] { #expect(!TouchSensor.isTouch(line), "\(line)") }
+    for line in ["0003 0035 000001f4", "0003 0039 00000012\r", "0001 014a 00000001", "/dev/input/event6: 0003 0036 00000100"] { #expect(TouchSensor.isTouch(line), "\(line)") }
+}
