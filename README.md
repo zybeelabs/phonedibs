@@ -23,7 +23,7 @@ Two agents on one phone install over each other's app and tap into each other's 
 - **Nobody blocks the phone forever.** Dead processes, idle agents and stuck commands lose it by themselves.
 - **You are welcome to drop by.** Watch live from the menu bar, wherever the phone lies. `dibs pause` and `dibs resume` stop the agents for a while. (Experimental: they also wait a moment when somebody touches the phone.)
 - **Agents sign in without seeing your password.** `dibs fill shop` types a stored login into the field with the cursor. Each login works only on the sites and in the apps you named, and the first time you have to allow it.
-- **Sees the phone even without adb.** With a GL.iNet Comet, or a PiKVM (experimental), the live picture and the keyboard work over HDMI and USB. `dibs kvm heal` switches Wireless debugging back on after a restart.
+- **Sees the phone even without adb.** With a GL.iNet Comet, or a PiKVM (experimental), the picture always comes over HDMI, which is quicker and costs the phone nothing, and the keyboard works over USB even when adb is gone. `dibs kvm heal` switches Wireless debugging back on after a restart.
 - **Small.** The service uses about 2 MB and quits when nobody needs it. (`scripts/e2e.sh memory` measures it.)
 
 ## Tell your agents

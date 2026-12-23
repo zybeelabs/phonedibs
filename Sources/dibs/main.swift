@@ -9,7 +9,7 @@ dibs: a phone for your agents
   dibs exec [--] COMMAND ...    wait for the phone, run COMMAND, keep others out meanwhile
   dibs acquire                  wait for the phone and keep it between commands
   dibs release                  done; the next one may go
-  dibs shot FILE.png            picture of the screen; needs no turn
+  dibs shot FILE.png [--sharp]  picture of the screen; needs no turn. --sharp: from the phone itself
   dibs fill NAME [--enter]      type a stored password into the field with the cursor
   dibs fill NAME --user         type its user name
   dibs vault list               names of the stored logins
@@ -206,6 +206,7 @@ case "read":
         let image = try screen()
         for l in try Reader.lines(image) { print("\"\(l.text)\" @\(Int(l.x * Double(image.width))),\(Int(l.y * Double(image.height)))") }
     } catch { fail(error.localizedDescription, 1) }
+case "warmup": Reader.warmUp()
 case "kvm": kvmCommand(arguments, wait: wait)
 case "check":
     do {
@@ -220,7 +221,7 @@ case "skill":
 case "shot":
     guard let file = arguments.first else { fail("shot needs a file", 2) }
     do {
-        try Snapshot.png(try screen()).writePrivately(to: file)
+        try Snapshot.png(try screen(sharp: arguments.contains("--sharp"))).writePrivately(to: file)
         print(file)
     } catch { fail(error.localizedDescription, 1) }
 case "release": _ = ask(Request(.release, client: me)); print("released")

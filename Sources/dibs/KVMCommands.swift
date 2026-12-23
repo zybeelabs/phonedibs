@@ -17,18 +17,30 @@ dibs kvm: sees and wakes the phone when adb is gone (GL.iNet Comet, PiKVM)
   dibs kvm heal                switch Wireless debugging back on and reconnect adb (Samsung, English)
 """
 
-/// The screen through adb, or through the KVM if adb is gone.
-func screen() throws -> CGImage {
-    if let phone = try Adb.phones().first { return try Snapshot.image(serial: phone.serial, server: try videoServer()) }
-    do { return try kvmScreen() } catch { throw PhoneError("no phone over adb, and \(error.localizedDescription)") }
+/// The screen over HDMI if there is a KVM, because that is quicker and costs the phone nothing; otherwise through adb.
+func screen(sharp: Bool = false) throws -> CGImage {
+    var settings = Settings.load()
+    if sharp || settings.phoneWidth == nil, let phone = try? Adb.phones().first {
+        if let size = try? Adb.shell(phone.serial, "wm size").matches(of: /(\d{3,5})x(\d{3,5})/).last, let w = Int(size.1), let h = Int(size.2) {
+            settings.phoneWidth = min(w, h)
+            settings.phoneHeight = max(w, h)
+            Settings.change { $0.phoneWidth = min(w, h); $0.phoneHeight = max(w, h) }
+        }
+    }
+    if !sharp, let image = try? kvmScreen(patience: 2.5), !KVMPicture.isDark(image) {
+        let (w, h) = (settings.phoneWidth ?? 1080, settings.phoneHeight ?? 2340)
+        return image.width > image.height ? KVMPicture.resized(image, h, w) : KVMPicture.resized(image, w, h)
+    }
+    guard let phone = try Adb.phones().first else { throw PhoneError("no phone over adb, and the KVM shows nothing; is the screen off?") }
+    return try Snapshot.image(serial: phone.serial, server: try videoServer())
 }
 
-func kvmScreen() throws -> CGImage {
-    guard let line = paths.open(service: service), line.send(Request(.kvmVideo)), let first = line.receive(Reply.self) else { throw PhoneError("service unreachable") }
+func kvmScreen(patience: Double = 8) throws -> CGImage {
+    guard let line = paths.open(service: service), line.send(Request(.kvmVideo, wait: patience)), let first = line.receive(Reply.self) else { throw PhoneError("service unreachable") }
     guard first.event == .ok else { throw PhoneError(first.message ?? "no picture") }
     var picture = KVMPicture()
     while let data = line.receiveRaw() {
-        if let sample = picture.sample(data), let image = Snapshot.decode(sample), let phone = KVMPicture.phone(in: image, aspect: Settings.load().phoneAspect ?? 9 / 19.5) { return phone }
+        if let sample = picture.sample(data), let image = Snapshot.decode(sample), let phone = KVMPicture.phone(in: image, aspect: Settings.load().phoneAspect) { return phone }
     }
     throw PhoneError("no picture from the KVM")
 }

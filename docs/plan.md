@@ -35,7 +35,7 @@ Known gap for M1: if a shell kills `dibs exec` with SIGKILL, the wrapped command
 | KVM | GL.iNet Comet | PiKVM V3/V4 until an owner has confirmed it |
 | macOS | 15 and later, Apple silicon | Intel |
 
-A KVM needs a phone with video output over USB-C. Without a KVM the picture comes from [scrcpy](https://github.com/Genymobile/scrcpy).
+A KVM needs a phone with video output over USB-C. With one, the picture always comes over HDMI (0.8 s for a picture instead of 1.3 s in our tests); `dibs shot --sharp` still asks the phone itself. Without a KVM the picture comes from [scrcpy](https://github.com/Genymobile/scrcpy).
 
 ## Security
 

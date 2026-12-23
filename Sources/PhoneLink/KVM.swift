@@ -99,7 +99,8 @@ public final class KVM: NSObject, @unchecked Sendable {
     // MARK: picture
 
     /// H.264 as it comes from the KVM. Blocks until `close`, an error, or `handle` returns false.
-    public func video(_ handle: (_ units: Data, _ key: Bool) -> Bool) throws {
+    /// Several callers may watch at the same time.
+    public func video(patience: Double = 8, _ handle: (_ units: Data, _ key: Bool) -> Bool) throws {
         let control = socket("/api/ws?stream=1"), media = socket("/api/media/ws")
         defer {
             control.cancel(with: .goingAway, reason: nil)
@@ -107,15 +108,15 @@ public final class KVM: NSObject, @unchecked Sendable {
         }
         @Sendable func drain() { control.receive { if case .success = $0 { drain() } } }
         drain()
-        var started = false, pinged = Date.distantPast, last = Date()
+        var started = false, pinged = Date.distantPast, last = Date(), pending: Box?
         while !lock.withLock({ stopped }) {
             if Date().timeIntervalSince(pinged) > 1 {
                 pinged = Date()
                 control.send(.string(#"{"event_type":"ping","event":{}}"#)) { _ in }
                 media.send(.data(Data([0]))) { _ in }
             }
-            guard let message = try receive(media, 1.5) else {
-                if Date().timeIntervalSince(last) > 8 { throw PhoneError("no picture from the KVM; is the phone's screen off?") }
+            guard let message = try receive(media, min(1, patience), &pending) else {
+                if Date().timeIntervalSince(last) > patience { throw PhoneError("no picture from the KVM; is the phone's screen off?") }
                 continue
             }
             switch message {
@@ -130,7 +131,7 @@ public final class KVM: NSObject, @unchecked Sendable {
         }
     }
 
-    private func receive(_ socket: URLSessionWebSocketTask, _ seconds: Double) throws -> URLSessionWebSocketTask.Message? {
+    private func receive(_ socket: URLSessionWebSocketTask, _ seconds: Double, _ pending: inout Box?) throws -> URLSessionWebSocketTask.Message? {
         // One receive stays pending over several calls, otherwise messages would get lost.
         if pending == nil {
             let box = Box()
@@ -149,8 +150,6 @@ public final class KVM: NSObject, @unchecked Sendable {
         let done = DispatchSemaphore(value: 0)
         var result: Result<URLSessionWebSocketTask.Message, Error>?
     }
-
-    private var pending: Box?
 
     // MARK: transport
 

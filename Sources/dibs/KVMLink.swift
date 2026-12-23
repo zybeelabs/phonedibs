@@ -94,7 +94,7 @@ extension Service {
         case .kvmVideo:
             try kvm.use { kvm in
                 var begun = false
-                try kvm.video { data, _ in
+                try kvm.video(patience: min(max(r.wait ?? 8, 1), 20)) { data, _ in
                     if !begun { begun = true; if !line.send(Reply(.ok)) { return false } }
                     return !line.peerGone && line.sendRaw(data)
                 }
@@ -107,6 +107,10 @@ extension Service {
 
     private func kvmInput(_ r: Request) throws -> Reply {
         let step = "KVM keyboard"
+        if r.keys == ["ShiftLeft"], r.text == nil {  // only wakes the screen, so it needs no turn
+            try kvm.use { try $0.press("ShiftLeft") }
+            return Reply(.ok)
+        }
         let turn: (Client, UInt64)? = changed.withLock {
             update()
             guard let c = r.client, let lease = broker.lease, broker.begin(c.id, generation: lease.generation, step: step, now: uptime()) else { return nil }

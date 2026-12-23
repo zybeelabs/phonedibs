@@ -20,8 +20,9 @@ import PhoneLink
     }
 
     var aspect = 9.0 / 19.5
-    /// adb is gone and the picture comes over HDMI.
+    /// The picture comes over HDMI.
     var viaKVM = false
+    var adbGone = false
     var healing = false
     var healed = ""
     @ObservationIgnored var statusChanged: () -> Void = {}
@@ -51,6 +52,16 @@ import PhoneLink
     }
 
     @ObservationIgnored var sample = false  // selftest shows made-up data
+
+    func warmUp() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: tool)
+        p.arguments = ["warmup"]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        p.qualityOfService = .utility
+        try? p.run()
+    }
 
     private func show(_ new: Status) {
         if sample { return }
@@ -89,10 +100,9 @@ import PhoneLink
             while true {
                 let outcome: Picture
                 do {
-                    guard let phone = try Adb.phones().first else {
-                        try self?.watchHDMI(round)
-                        throw PhoneError("No phone connected")
-                    }
+                    // HDMI first: quicker, and the phone has no work with it.
+                    try self?.watchHDMI(round)
+                    guard let phone = try Adb.phones().first else { throw PhoneError("No phone connected") }
                     guard let url = Bundle.main.url(forResource: "scrcpy-server", withExtension: nil), let server = try? Data(contentsOf: url)
                     else { throw PhoneError("The app is incomplete; please install it again") }
                     if Adb.isAwake(phone.serial) {
@@ -130,26 +140,35 @@ import PhoneLink
     /// The picture through the KVM. Returns when there is none, throws when it ends.
     private nonisolated func watchHDMI(_ round: Int) throws {
         let (paths, tool) = DispatchQueue.main.sync { MainActor.assumeIsolated { (self.paths, self.tool) } }
-        guard let line = paths.open(service: tool), line.send(Request(.kvmVideo)), let first = line.receive(Reply.self) else { return }
-        guard first.event == .ok else {
-            if first.message?.contains("there is no KVM") == true { return }
-            throw PhoneError("No phone over adb. \(first.message ?? "")")
-        }
+        guard let line = paths.open(service: tool), line.send(Request(.kvmVideo, wait: 3)), line.receive(Reply.self)?.event == .ok else { return }
+        let settings = Settings.load()
+        let gone = (try? Adb.phones().first) == nil
         let mine = DispatchQueue.main.sync { MainActor.assumeIsolated { () -> Bool in
             guard round == viewing else { return false }
             hdmi = line
             viaKVM = true
-            aspect = Settings.load().phoneAspect ?? 9 / 19.5
+            adbGone = gone
+            aspect = settings.phoneAspect
             return true
         } }
         guard mine else { return }
-        var picture = KVMPicture()
+        var picture = KVMPicture(), count = 0, wide = false, dark = false
         while let data = line.receiveRaw() {
             guard let sample = picture.sample(data) else { continue }
             nonisolated(unsafe) let event = Mirror.Event.frame(sample, key: false)
             DispatchQueue.main.async { MainActor.assumeIsolated { self.show(event, round) } }
-            // As soon as adb is back, its sharper picture takes over.
-            if Int.random(in: 0..<200) == 0, (try? Adb.phones().first) != nil { break }
+            count += 1
+            if count == 1 || count % (dark ? 15 : 90) == 0, let image = Snapshot.decode(sample) {
+                dark = KVMPicture.isDark(image)
+                wide = !dark && KVMPicture.isWide(image, aspect: settings.phoneAspect)
+                let (nowWide, nowDark, nowGone) = (wide, dark, count % 270 == 0 ? (try? Adb.phones().first) == nil : nil as Bool?)
+                DispatchQueue.main.async { MainActor.assumeIsolated {
+                    guard round == self.viewing else { return }
+                    self.picture = nowDark ? .asleep : .live
+                    self.aspect = nowWide ? 1 / settings.phoneAspect : settings.phoneAspect
+                    if let nowGone { self.adbGone = nowGone }
+                } }
+            }
         }
         throw CancellationError()
     }
@@ -180,7 +199,12 @@ import PhoneLink
     }
 
     func wake() {
-        guard let serial = phone?.serial else { return }
+        guard let serial = phone?.serial else {
+            var r = Request(.kvmKeys)
+            r.keys = ["ShiftLeft"]
+            Task { _ = await request(r) }
+            return
+        }
         DispatchQueue.global(qos: .userInitiated).async { Adb.wake(serial) }
     }
 
@@ -188,6 +212,7 @@ import PhoneLink
         guard round == viewing else { return false }
         mirror = new
         viaKVM = false
+        adbGone = false
         self.phone = phone
         return true
     }
@@ -203,12 +228,12 @@ import PhoneLink
         switch event {
         case let .size(width, height):
             aspect = Double(width) / Double(max(height, 1))
-            if aspect < 1, abs((Settings.load().phoneAspect ?? 0) - aspect) > 0.001 { Settings.change { $0.phoneAspect = aspect } }
+
         case let .frame(sample, _):
             if layer.sampleBufferRenderer.status == .failed { layer.sampleBufferRenderer.flush() }
             layer.sampleBufferRenderer.enqueue(sample)
             frames += 1
-            if picture != .live { picture = .live }
+            if picture != .live, !viaKVM { picture = .live }
         }
     }
 }

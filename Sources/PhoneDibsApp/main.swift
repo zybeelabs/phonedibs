@@ -20,7 +20,9 @@ import SwiftUI
         showStatus()
         addEditMenu()
         model.watch()
-        if CommandLine.arguments.contains("--selftest") { selftest() } else if model.name == nil { showMoveIn() }
+        if CommandLine.arguments.contains("--selftest") { return selftest() }
+        model.warmUp()
+        if model.name == nil { showMoveIn() }
     }
 
     private func showStatus() {

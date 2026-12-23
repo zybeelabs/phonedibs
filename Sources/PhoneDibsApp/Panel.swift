@@ -13,7 +13,7 @@ struct Panel: View {
             ForEach(model.status.asks, id: \.id) { question($0) }
             if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(.red) }
             screen
-            if model.viaKVM {
+            if model.viaKVM, model.adbGone {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Label("adb is gone. You see it over HDMI.", systemImage: "cable.connector")
