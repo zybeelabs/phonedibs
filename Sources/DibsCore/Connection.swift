@@ -5,6 +5,7 @@ public struct Paths: Sendable {
     public var socket: String { home + "/s" }
     public var lock: String { home + "/lock" }
     public var state: String { home + "/state.json" }
+    public var settings: String { home + "/settings.json" }
     public var log: String { home + "/log" }
 
     public init(home: String) { self.home = home }

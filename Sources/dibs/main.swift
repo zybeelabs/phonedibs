@@ -19,6 +19,7 @@ dibs: a phone for your agents
   dibs pause / dibs resume      agents stop where they are / go on
   dibs kick                     take the phone away from the current agent
   dibs skill                    instructions for an agent
+  dibs check                    is it really a phone of their own?
 
   --as NAME      tells subagents of one session apart
   --wait SECONDS how long to wait (default 90)
@@ -198,6 +199,11 @@ case "fill":
     }
     answer(ask(r))
 case "vault": vault(arguments)
+case "check":
+    do {
+        guard let phone = try Adb.phones().first else { fail("no phone connected", 69) }
+        for f in try HomeCheck.run(phone.serial) { print("\(f.good ? "ok  " : "look")  \(f.text)") }
+    } catch { fail(error.localizedDescription, 1) }
 case "skill":
     do {
         let text = String(decoding: try resource("SKILL.md", source: "plugin/skills/phonedibs/SKILL.md"), as: UTF8.self)

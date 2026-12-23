@@ -5,6 +5,7 @@ import SwiftUI
 struct Panel: View {
     let model: Model
     var openLogins: () -> Void = {}
+    var openMoveIn: () -> Void = {}
     @State private var problem = ""
 
     var body: some View {
@@ -16,7 +17,7 @@ struct Panel: View {
                 people(late: time.date.timeIntervalSince(model.statusAt))
             }
             HStack(spacing: 14) {
-                Text(model.phone?.model ?? "No phone").foregroundStyle(.secondary)
+                Button(model.title, action: openMoveIn).buttonStyle(.plain).foregroundStyle(.secondary).lineLimit(1).help("Name and check this phone")
                 Spacer()
                 Button { model.send(taken ? .handback : .takeover) } label: {
                     Label(taken ? "Resume agents" : "Pause agents", systemImage: taken ? "play.fill" : "pause.fill")

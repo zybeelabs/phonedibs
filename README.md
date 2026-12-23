@@ -18,6 +18,7 @@ dibs resume                                 # they go on
 
 Two agents on one phone install over each other's app and tap into each other's screens. With `dibs`, the second one waits, keeps its place, and is told plainly that its command did not run.
 
+- **A phone of their own.** `dibs check` looks for things that do not belong there: a SIM card, contacts, more than one account. It counts and never reads names.
 - **Works with any tool.** `dibs exec` wraps adb, Gradle, Maestro or whatever your agent uses.
 - **Nobody blocks the phone forever.** Dead processes, idle agents and stuck commands lose it by themselves.
 - **You are welcome to drop by.** Watch live from the menu bar. Pick the phone up, and the agent waits until ten seconds after your last touch. `dibs pause` and `dibs resume` do it for longer.

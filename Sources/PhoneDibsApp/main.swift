@@ -1,5 +1,6 @@
 import AppKit
 import DibsCore
+import PhoneLink
 import SwiftUI
 
 @MainActor final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
@@ -7,6 +8,7 @@ import SwiftUI
     private let popover = NSPopover()
     private let model = Model()
     private var logins: NSWindow?
+    private var moveIn: NSWindow?
 
     func applicationDidFinishLaunching(_: Notification) {
         popover.behavior = .transient
@@ -18,7 +20,7 @@ import SwiftUI
         showStatus()
         addEditMenu()
         model.watch()
-        if CommandLine.arguments.contains("--selftest") { selftest() }
+        if CommandLine.arguments.contains("--selftest") { selftest() } else if model.name == nil { showMoveIn() }
     }
 
     private func showStatus() {
@@ -33,7 +35,7 @@ import SwiftUI
     @objc private func toggle() {
         if popover.isShown { return popover.performClose(nil) }
         guard let button = item.button else { return }
-        let host = NSHostingController(rootView: Panel(model: model, openLogins: { [weak self] in self?.showLogins() }))
+        let host = NSHostingController(rootView: Panel(model: model, openLogins: { [weak self] in self?.showLogins() }, openMoveIn: { [weak self] in self?.showMoveIn() }))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         model.startViewing()
@@ -41,17 +43,25 @@ import SwiftUI
         popover.contentViewController?.view.window?.makeKey()
     }
 
-    private func showLogins() {
+    private func show(_ window: inout NSWindow?, _ title: String, _ content: NSViewController) {
         popover.performClose(nil)
-        let window = logins ?? NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
-        window.title = "Logins for agents"
-        window.isReleasedWhenClosed = false
-        window.sharingType = .none  // keeps it out of screenshots and screen sharing
-        window.contentViewController = NSHostingController(rootView: Logins(model: model))
-        window.center()
-        logins = window
+        let w = window ?? NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        w.title = title
+        w.isReleasedWhenClosed = false
+        w.contentViewController = content
+        w.center()
+        window = w
         NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        w.makeKeyAndOrderFront(nil)
+    }
+
+    private func showLogins() {
+        show(&logins, "Logins for agents", NSHostingController(rootView: Logins(model: model)))
+        logins?.sharingType = .none  // keeps it out of screenshots and screen sharing
+    }
+
+    private func showMoveIn() {
+        show(&moveIn, "PhoneDibs", NSHostingController(rootView: MoveIn(model: model, done: { [weak self] in self?.moveIn?.close() })))
     }
 
     /// Without a menu, copy and paste do not work in text fields.
@@ -98,13 +108,16 @@ import SwiftUI
         }
         at(8.6) {
             report("ask")
-            let host = NSHostingView(rootView: Logins(model: self.model, names: ["google", "shop"]))
-            host.appearance = NSAppearance(named: .aqua)
-            host.frame.size = host.fittingSize
-            if let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            @MainActor func draw(_ view: some View, _ name: String) {
+                let host = NSHostingView(rootView: view)
+                host.appearance = NSAppearance(named: .aqua)
+                host.frame.size = host.fittingSize
+                guard let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
                 host.cacheDisplay(in: host.bounds, to: image)
-                try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/logins.png"))
+                try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
             }
+            draw(Logins(model: self.model, names: ["google", "shop"]), "logins")
+            draw(MoveIn(model: self.model, findings: [Finding(good: true, text: "One account, its own"), Finding(good: false, text: "There is a SIM card. Agents could call, text and read your codes")]), "movein")
             self.popover.close()
         }
         at(10) { NSApp.terminate(nil) }

@@ -10,6 +10,15 @@ import PhoneLink
     var statusAt = Date()
     var picture = Picture.connecting
     var phone: Phone?
+    var name = Settings.load().phoneName
+    var title: String { name ?? phone?.model ?? "No phone" }
+
+    func rename(_ text: String) {
+        let new = plain(text.trimmingCharacters(in: .whitespaces))
+        name = new.isEmpty ? phone?.model ?? "Phone" : new
+        try? Settings(phoneName: name).save()
+    }
+
     var aspect = 9.0 / 19.5
     @ObservationIgnored var statusChanged: () -> Void = {}
     @ObservationIgnored let layer = AVSampleBufferDisplayLayer()

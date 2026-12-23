@@ -69,3 +69,12 @@ func tooWideOrBrokenSitesAreRefused(site: String) { #expect(entry(sites: [site])
     for line in ["0001 01c7 00000001", "0000 0000 00000000", "0001 01c7 00000000\r", "", "0003"] { #expect(!TouchSensor.isTouch(line), "\(line)") }
     for line in ["0003 0035 000001f4", "0003 0039 00000012\r", "0001 014a 00000001", "/dev/input/event6: 0003 0036 00000100"] { #expect(TouchSensor.isTouch(line), "\(line)") }
 }
+
+@Test func aPhoneOfTheirOwn() {
+    let today = Date(timeIntervalSince1970: 1_800_000_000)  // January 2027
+    let own = HomeCheck.judge("version=16\npatch=2026-11-01\nsim=ABSENT\naccounts=1\ncontacts=0\n", today: today)
+    #expect(own.count == 5 && own.allSatisfy(\.good))
+    let private_ = HomeCheck.judge("version=9\r\npatch=2020-03-05\r\nsim=LOADED,ABSENT\r\naccounts=4\r\ncontacts=212\r\n", today: today)
+    #expect(private_.count == 5 && !private_.contains(where: \.good))
+    #expect(HomeCheck.judge("sim=\naccounts=", today: today).isEmpty)
+}
