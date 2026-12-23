@@ -6,6 +6,7 @@ let usage = """
 dibs: a phone for your agents
 
   dibs status [--json]          who has the phone, who waits
+  dibs setup [kvm]              open the setup window
   dibs exec [--] COMMAND ...    wait for the phone, run COMMAND, keep others out meanwhile
   dibs acquire                  wait for the phone and keep it between commands
   dibs release                  done; the next one may go
@@ -206,6 +207,10 @@ case "read":
         let image = try screen()
         for l in try Reader.lines(image) { print("\"\(l.text)\" @\(Int(l.x * Double(image.width))),\(Int(l.y * Double(image.height)))") }
     } catch { fail(error.localizedDescription, 1) }
+case "setup":
+    let app = URL(fileURLWithPath: service).resolvingSymlinksInPath().deletingLastPathComponent().appending(path: "../..").standardizedFileURL.path
+    guard app.hasSuffix(".app") else { fail("the app is not installed", 1) }
+    _ = spawnProcess(["/usr/bin/open", "-n", app, "--args", arguments.first == "kvm" ? "--setup-kvm" : "--setup"], flags: 0)
 case "warmup": Reader.warmUp()
 case "kvm": kvmCommand(arguments, wait: wait)
 case "check":

@@ -3,7 +3,7 @@ import DibsCore
 import PhoneLink
 import SwiftUI
 
-@MainActor final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+@MainActor final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private let model = Model()
@@ -28,7 +28,7 @@ import SwiftUI
         model.watch()
         if CommandLine.arguments.contains("--selftest") { return selftest() }
         model.warmUp()
-        if Settings.load().setupDone != true { showMoveIn() }
+        if CommandLine.arguments.contains("--setup-kvm") { showMoveIn(.kvm) } else if CommandLine.arguments.contains("--setup") || Settings.load().setupDone != true { showMoveIn() }
     }
 
     private func showStatus() {
@@ -57,10 +57,31 @@ import SwiftUI
         w.title = title
         w.isReleasedWhenClosed = false
         w.contentViewController = content
+        w.delegate = self
+        w.setContentSize(content.view.fittingSize)
         w.center()
         window = w
+        NSApp.setActivationPolicy(.regular)  // in the Dock while a window is open, so that nobody loses it
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
+        w.orderFrontRegardless()
+    }
+
+    func windowWillClose(_ note: Notification) {
+        let closing = note.object as? NSWindow
+        if ![logins, moveIn].contains(where: { $0 !== closing && $0?.isVisible == true }) { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    /// Opening the app again, from the Dock, Spotlight or Finder.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if let open = [moveIn, logins].compactMap({ $0 }).first(where: \.isVisible) {
+            NSApp.activate(ignoringOtherApps: true)
+            open.makeKeyAndOrderFront(nil)
+        } else if Settings.load().setupDone != true { showMoveIn() } else if !popover.isShown {
+            NSApp.activate(ignoringOtherApps: true)
+            DispatchQueue.main.async { self.toggle() }  // once the app is in front, or the panel closes again at once
+        }
+        return false
     }
 
     private func showLogins() {
@@ -68,9 +89,10 @@ import SwiftUI
         logins?.sharingType = .none  // keeps it out of screenshots and screen sharing
     }
 
-    private func showMoveIn() {
+    private func showMoveIn(_ step: Setup.Step = .phone) {
+        moveIn?.close()
         moveIn = nil
-        show(&moveIn, "Set up PhoneDibs", NSHostingController(rootView: Setup(model: model, openLogins: { [weak self] in self?.showLogins() }, done: { [weak self] in self?.moveIn?.close() })))
+        show(&moveIn, "Set up PhoneDibs", NSHostingController(rootView: Setup(model: model, step: step, openLogins: { [weak self] in self?.showLogins() }, done: { [weak self] in self?.moveIn?.close() })))
     }
 
     /// Without a menu, copy and paste do not work in text fields.

@@ -28,7 +28,7 @@ struct Panel: View {
                 people(late: time.date.timeIntervalSince(model.statusAt))
             }
             HStack(spacing: 14) {
-                Button(model.title, action: openMoveIn).buttonStyle(.plain).foregroundStyle(.secondary).lineLimit(1).help("Set up")
+                Text(model.title).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 Button { model.send(taken ? .handback : .takeover) } label: {
                     Label(taken ? "Resume agents" : "Pause agents", systemImage: taken ? "play.fill" : "pause.fill")
@@ -36,6 +36,7 @@ struct Panel: View {
                 .buttonStyle(.plain).foregroundStyle(taken ? .orange : .secondary)
                 .help(taken ? "Agents go on where they stopped" : "Agents stop where they are until you resume them")
                 Button(action: openLogins) { Image(systemName: "key") }.buttonStyle(.plain).foregroundStyle(.secondary).help("Logins for agents")
+                Button(action: openMoveIn) { Image(systemName: "gearshape") }.buttonStyle(.plain).foregroundStyle(.secondary).help("Set up phone, Comet or PiKVM, and security")
                 Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
             .font(.caption)
