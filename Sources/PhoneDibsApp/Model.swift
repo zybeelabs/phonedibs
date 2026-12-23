@@ -1,0 +1,125 @@
+import AVFoundation
+import DibsCore
+import Observation
+import PhoneLink
+
+@MainActor @Observable final class Model {
+    enum Picture: Equatable { case connecting, live, asleep, failed(String) }
+
+    var status = Status(Broker(), now: 0)
+    var statusAt = Date()
+    var picture = Picture.connecting
+    var phone: Phone?
+    var aspect = 9.0 / 19.5
+    @ObservationIgnored var statusChanged: () -> Void = {}
+    @ObservationIgnored let layer = AVSampleBufferDisplayLayer()
+    @ObservationIgnored private(set) var frames = 0
+
+    @ObservationIgnored private let paths = Paths.standard
+    @ObservationIgnored private let tool = Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "dibs").path
+    @ObservationIgnored private var mirror: Mirror?
+    @ObservationIgnored private var viewing = 0
+
+    // MARK: service
+
+    func watch() {
+        let paths = paths, tool = tool
+        Thread.detachNewThread { [weak self] in
+            while true {
+                if let line = paths.open(service: tool), line.send(Request(.watch)) {
+                    while let status = line.receive(Reply.self)?.status {
+                        DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(status) } }
+                    }
+                }
+                sleep(1)
+            }
+        }
+    }
+
+    private func show(_ new: Status) {
+        status = new
+        statusAt = Date()
+        statusChanged()
+    }
+
+    func send(_ op: Request.Op, client: Client? = nil) {
+        let paths = paths, tool = tool
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let line = paths.open(service: tool), line.send(Request(op, client: client)) else { return }
+            _ = line.receive(Reply.self)
+        }
+    }
+
+    // MARK: picture, only while somebody looks
+
+    func startViewing() {
+        stopViewing()
+        let round = viewing
+        picture = .connecting
+        Thread.detachNewThread { [weak self] in
+            while true {
+                let outcome: Picture
+                do {
+                    guard let phone = try Adb.phones().first else { throw PhoneError("No phone connected") }
+                    guard let url = Bundle.main.url(forResource: "scrcpy-server", withExtension: nil), let server = try? Data(contentsOf: url)
+                    else { throw PhoneError("The app is incomplete; please install it again") }
+                    if Adb.isAwake(phone.serial) {
+                        let mirror = Mirror(serial: phone.serial, server: server)
+                        guard DispatchQueue.main.sync(execute: { MainActor.assumeIsolated { self?.adopt(mirror, phone, round) ?? false } }) else { return }
+                        try mirror.run { event in
+                            nonisolated(unsafe) let event = event
+                            DispatchQueue.main.async { MainActor.assumeIsolated { self?.show(event, round) } }
+                        }
+                        outcome = .connecting
+                    } else {
+                        outcome = .asleep
+                        DispatchQueue.main.async { MainActor.assumeIsolated { self?.phone = phone } }
+                    }
+                } catch is CancellationError {
+                    outcome = .connecting
+                } catch {
+                    outcome = .failed(error.localizedDescription)
+                }
+                guard DispatchQueue.main.sync(execute: { MainActor.assumeIsolated { self?.retry(outcome, round) ?? false } }) else { return }
+                sleep(1)
+            }
+        }
+    }
+
+    func stopViewing() {
+        viewing += 1
+        mirror?.stop()
+        mirror = nil
+        layer.sampleBufferRenderer.flush(removingDisplayedImage: true)
+    }
+
+    func wake() {
+        guard let serial = phone?.serial else { return }
+        DispatchQueue.global(qos: .userInitiated).async { Adb.wake(serial) }
+    }
+
+    private func adopt(_ new: Mirror, _ phone: Phone, _ round: Int) -> Bool {
+        guard round == viewing else { return false }
+        mirror = new
+        self.phone = phone
+        return true
+    }
+
+    private func retry(_ outcome: Picture, _ round: Int) -> Bool {
+        guard round == viewing else { return false }
+        picture = outcome
+        return true
+    }
+
+    private func show(_ event: Mirror.Event, _ round: Int) {
+        guard round == viewing else { return }
+        switch event {
+        case let .size(width, height): aspect = Double(width) / Double(max(height, 1))
+        case let .frame(sample, _):
+            if layer.sampleBufferRenderer.status == .failed { layer.sampleBufferRenderer.flush() }
+            layer.sampleBufferRenderer.enqueue(sample)
+            frames += 1
+            if picture != .live { picture = .live }
+        }
+    }
+}

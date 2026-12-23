@@ -9,6 +9,7 @@ One JSON object per line over the Unix socket `~/.phonedibs/s`. Only the same us
 | `op` | Does |
 |---|---|
 | `status` | Holder, running steps, queue |
+| `watch` | Like `status`, then again after every change |
 | `acquire` | Waits up to `wait` seconds for the phone and keeps it between commands |
 | `run` | Like `acquire`, then holds the phone for as long as the connection is open |
 | `release` | Gives the phone or the place in the queue back |

@@ -7,7 +7,9 @@ let package = Package(
     products: [.executable(name: "dibs", targets: ["dibs"])],
     targets: [
         .target(name: "DibsCore"),
-        .executableTarget(name: "dibs", dependencies: ["DibsCore"]),
+        .target(name: "PhoneLink"),
+        .executableTarget(name: "dibs", dependencies: ["DibsCore", "PhoneLink"]),
+        .executableTarget(name: "PhoneDibsApp", dependencies: ["DibsCore", "PhoneLink"]),
         .testTarget(name: "DibsCoreTests", dependencies: ["DibsCore"]),
     ]
 )

@@ -12,8 +12,8 @@ public struct ProcessInfoLite: Sendable {
         self.pid = pid
         parent = Int32(info.pbi_ppid)
         start = info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
-        var buffer = [CChar](repeating: 0, count: 4096)
-        path = proc_pidpath(pid, &buffer, 4096) > 0 ? String(cString: buffer) : ""
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        path = String(decoding: buffer[0..<Int(max(0, proc_pidpath(pid, &buffer, 4096)))], as: UTF8.self)
     }
 }
 

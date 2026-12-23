@@ -2,7 +2,7 @@
 # End-to-end checks with real processes and no phone. Usage: scripts/e2e.sh [CHECK ...]
 cd "$(dirname "$0")/.." || exit 1
 dibs="$PWD/.build/release/dibs"
-all="overlap crash takeover kick ghost coldstart idle memory"
+all="overlap crash pause kick ghost coldstart idle memory"
 if [ $# -ne 1 ]; then
   for c in ${*:-$all}; do "$0" "$c" & done
   bad=0; for job in $(jobs -p); do wait "$job" || bad=1; done
@@ -31,11 +31,11 @@ crash)
   wait $a; a=$?
   [ $a -eq 0 ] && [ -e a ] && [ $b -eq 75 ] && [ ! -e b ] && ok "service killed; the holder went on, the other still waited"
   bad "holder exit $a, other exit $b" ;;
-takeover)
+pause)
   "$dibs" exec --as a -- sh -c 'for i in $(seq 60); do echo x >>ticks; sleep 0.05; done' & a=$!
-  until_file ticks; "$dibs" mine >/dev/null; sleep 0.4; one=$(wc -l <ticks); sleep 0.8; two=$(wc -l <ticks)
+  until_file ticks; "$dibs" pause >/dev/null; sleep 0.4; one=$(wc -l <ticks); sleep 0.8; two=$(wc -l <ticks)
   "$dibs" exec --as b --wait 0.3 -- touch b 2>/dev/null; b=$?
-  "$dibs" back >/dev/null; wait $a; three=$(wc -l <ticks)
+  "$dibs" resume >/dev/null; wait $a; three=$(wc -l <ticks)
   [ "$one" -gt 0 ] && [ "$one" -eq "$two" ] && [ "$three" -eq 60 ] && [ $b -eq 75 ] && ok "agent froze, then finished; nobody else got in"
   bad "ticks $one $two $three, other exit $b" ;;
 kick)

@@ -2,20 +2,20 @@
 
 **Your agents call dibs on your phone.** One real Android phone, many coding agents, one queue.
 
-> Early development. The queue, the service and `dibs exec` work today. The menu bar app, scripts and KVM support are being built; see [the plan](docs/plan.md).
+> Early development. The queue, `dibs exec` and a first menu bar app with live picture work today. Scripts and KVM support are being built; see [the plan](docs/plan.md).
 
 ```sh
 dibs exec -- adb shell input tap 540 1200   # waits for its turn, keeps others out meanwhile
 dibs status                                 # who has the phone, who waits
-dibs mine                                   # you take the phone, agents pause
-dibs back                                   # they go on where they stopped
+dibs pause                                  # you need the phone, agents stop where they are
+dibs resume                                 # they go on
 ```
 
 Two agents on one phone install over each other's app and tap into each other's screens. With `dibs`, the second one waits, keeps its place, and is told plainly that its command did not run.
 
 - **Works with any tool.** `dibs exec` wraps adb, Gradle, Maestro or whatever your agent uses.
 - **Nobody blocks the phone forever.** Dead processes, idle agents and stuck commands lose it by themselves.
-- **You come first.** `dibs mine` freezes the running command, and `dibs back` lets it go on.
+- **You come first.** `dibs pause` freezes the running command, and `dibs resume` lets it go on.
 - **Small.** The service uses about 2 MB and quits when nobody needs it. (`scripts/e2e.sh memory` measures it.)
 
 ## Build

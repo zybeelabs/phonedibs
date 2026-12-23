@@ -7,3 +7,4 @@ private/
 *.p12
 *.p8
 *.mobileprovision
+vendor/scrcpy-server

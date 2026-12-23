@@ -1,26 +1,9 @@
 import DibsCore
 import Foundation
 
-struct Paths {
-    let home: String
-    var socket: String { home + "/s" }
-    var lock: String { home + "/lock" }
-    var state: String { home + "/state.json" }
-    var log: String { home + "/log" }
-}
-
 private struct Saved: Codable {
     var generation: UInt64
     var holder: Client?
-}
-
-func address(_ path: String) -> sockaddr_un? {
-    var a = sockaddr_un()
-    a.sun_family = sa_family_t(AF_UNIX)
-    let bytes = Array(path.utf8)
-    guard bytes.count < MemoryLayout.size(ofValue: a.sun_path) else { return nil }
-    withUnsafeMutableBytes(of: &a.sun_path) { $0.copyBytes(from: bytes) }
-    return a
 }
 
 final class Service: @unchecked Sendable {
@@ -84,7 +67,6 @@ final class Service: @unchecked Sendable {
 
     private func serve(_ fd: Int32) {
         let line = Line(fd: fd)
-        defer { close(fd) }
         guard let r = line.receive(Request.self) else { return }
         guard r.v == 1 else { _ = line.send(Reply(.error, "unsupported protocol version \(r.v)")); return }
         changed.lock()
@@ -93,6 +75,7 @@ final class Service: @unchecked Sendable {
         var reply = Reply(.ok)
         switch r.op {
         case .status: break
+        case .watch: watch(line)
         case .takeover: broker.takeOver(now: uptime())
         case .handback: broker.handBack(now: uptime())
         case .evict: broker.evict(why: "removed by the user")
@@ -107,6 +90,18 @@ final class Service: @unchecked Sendable {
         changed.broadcast()
         changed.unlock()
         _ = line.send(reply)
+    }
+
+    /// Call with the lock held. Sends the status now and after every change.
+    private func watch(_ line: Line) {
+        var last = ""
+        while !line.peerGone {
+            update()
+            let now = "\(broker.lease?.generation ?? 0) \(broker.lease?.steps ?? []) \(broker.queue.map { "\($0.client.id)\($0.connections)" }) \(broker.takenOverAt ?? 0)"
+            if now != last, !line.send(Reply(.ok, status: Status(broker, now: uptime()))) { return }
+            last = now
+            changed.wait(until: Date() + 1)
+        }
     }
 
     /// Call with the lock held.
@@ -134,6 +129,7 @@ final class Service: @unchecked Sendable {
     /// Call with the lock held. The connection is the step: it ends when the client hangs up.
     private func hold(_ c: Client, _ generation: UInt64, _ step: String, _ line: Line) -> Reply {
         _ = line.send(Reply(.granted, broker.takeLossReason(c.id)))
+        changed.broadcast()
         var paused = false
         while true {
             update()

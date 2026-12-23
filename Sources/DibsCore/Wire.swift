@@ -2,7 +2,7 @@ import Foundation
 
 /// Protocol v1: one JSON object per line over a Unix socket. See docs/protocol.md.
 public struct Request: Codable, Sendable {
-    public enum Op: String, Codable, Sendable { case status, acquire, run, release, takeover, handback, evict, stop }
+    public enum Op: String, Codable, Sendable { case status, watch, acquire, run, release, takeover, handback, evict, stop }
     public var v = 1
     public var op: Op
     public var client: Client?
@@ -56,7 +56,7 @@ public struct Status: Codable, Sendable {
     }
 
     public var text: String {
-        var line = takenOver ? "yours; agents are paused" : holder == nil ? "free" : "in use"
+        var line = takenOver ? "agents are paused" : holder == nil ? "free" : "in use"
         if let h = holder {
             line += "\n  now   \(h.id) \(h.label), \(duration(h.heldFor))"
             line += h.steps.isEmpty ? ", idle \(duration(h.idleFor))" : ", running \(h.steps.joined(separator: " + "))"
@@ -78,6 +78,10 @@ public final class Line: @unchecked Sendable {
     public let fd: Int32
     private var buffer = Data()
     public init(fd: Int32) { self.fd = fd }
+    deinit { close(fd) }
+
+    /// Ends a blocked `receive` in another thread.
+    public func stop() { shutdown(fd, SHUT_RDWR) }
 
     public func send(_ value: some Encodable) -> Bool {
         guard var data = try? JSONEncoder().encode(value) else { return false }

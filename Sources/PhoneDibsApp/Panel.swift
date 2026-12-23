@@ -1,0 +1,102 @@
+import AVFoundation
+import DibsCore
+import SwiftUI
+
+struct Panel: View {
+    let model: Model
+
+    var body: some View {
+        VStack(spacing: 12) {
+            screen
+            TimelineView(.periodic(from: .now, by: 1)) { time in
+                people(late: time.date.timeIntervalSince(model.statusAt))
+            }
+            HStack(spacing: 14) {
+                Text(model.phone?.model ?? "No phone").foregroundStyle(.secondary)
+                Spacer()
+                Button { model.send(taken ? .handback : .takeover) } label: {
+                    Label(taken ? "Resume agents" : "Pause agents", systemImage: taken ? "play.fill" : "pause.fill")
+                }
+                .buttonStyle(.plain).foregroundStyle(taken ? .orange : .secondary)
+                .help(taken ? "Agents go on where they stopped" : "Use the phone yourself; agents wait until you resume them")
+                Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+            .font(.caption)
+        }
+        .padding(14)
+        .frame(width: 300)
+    }
+
+    private var taken: Bool { model.status.takenOver }
+
+    private var screen: some View {
+        ZStack {
+            Color.black
+            VideoView(layer: model.layer).opacity(model.picture == .live ? 1 : 0)
+            switch model.picture {
+            case .live: EmptyView()
+            case .connecting: ProgressView().controlSize(.small).tint(.white)
+            case .asleep:
+                VStack(spacing: 10) {
+                    Image(systemName: "moon.zzz").font(.largeTitle)
+                    Text("The phone is asleep")
+                    Button("Wake it") { model.wake() }
+                }
+            case let .failed(why): Text(why).multilineTextAlignment(.center).padding()
+            }
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .frame(width: min(272, 480 * model.aspect), height: min(480, 272 / model.aspect))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(taken ? Color.orange : .gray.opacity(0.3), lineWidth: taken ? 3 : 1))
+    }
+
+    @ViewBuilder private func people(late: Double) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let h = model.status.holder {
+                HStack {
+                    Image(systemName: taken ? "pause.circle.fill" : "play.circle.fill").foregroundStyle(taken ? .orange : .green)
+                    name(h.id, h.label)
+                    Spacer()
+                    Text(h.steps.isEmpty ? "idle" : h.steps.joined(separator: ", ")).foregroundStyle(.secondary).lineLimit(1)
+                    Text(duration(h.heldFor + late)).monospacedDigit().foregroundStyle(.secondary)
+                    Button { model.send(.evict) } label: { Image(systemName: "xmark.circle") }
+                        .buttonStyle(.plain).help("Take the phone away from this agent")
+                }
+            } else {
+                Text(taken ? "Agents are paused. The phone is yours." : "Free. No agent is using the phone.").foregroundStyle(.secondary)
+            }
+            ForEach(Array(model.status.queue.enumerated()), id: \.element.id) { i, w in
+                HStack {
+                    Text("\(i + 1).").monospacedDigit().foregroundStyle(.secondary)
+                    name(w.id, w.label)
+                    Spacer()
+                    Text("waiting \(duration(w.waitingFor + late))").monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+        }
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func name(_ id: String, _ label: String) -> some View {
+        let agent = id.split(separator: ":").first.map(String.init) ?? id
+        let sub = id.split(separator: "/").dropFirst().first.map { " · \($0)" } ?? ""
+        return Text("\(Text(label.isEmpty ? agent : label).bold())\(Text(sub).foregroundStyle(.secondary))").lineLimit(1).help(id)
+    }
+}
+
+private struct VideoView: NSViewRepresentable {
+    let layer: AVSampleBufferDisplayLayer
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.layer = layer
+        view.wantsLayer = true
+        layer.videoGravity = .resizeAspect
+        return view
+    }
+
+    func updateNSView(_: NSView, context: Context) {}
+}

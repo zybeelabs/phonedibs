@@ -1,5 +1,6 @@
 import DibsCore
 import Foundation
+import PhoneLink
 
 let usage = """
 dibs: one phone, many agents, one queue
@@ -8,7 +9,8 @@ dibs: one phone, many agents, one queue
   dibs exec [--] COMMAND ...    wait for the phone, run COMMAND, keep others out meanwhile
   dibs acquire                  wait for the phone and keep it between commands
   dibs release                  done; the next one may go
-  dibs mine / dibs back         you take the phone, agents pause / hand it back
+  dibs shot FILE.png            picture of the screen; needs no turn
+  dibs pause / dibs resume      agents stop where they are / go on
   dibs kick                     take the phone away from the current agent
 
   --as NAME      tells subagents of one session apart
@@ -23,52 +25,12 @@ func fail(_ message: String, _ code: Int32) -> Never {
 }
 
 let environment = ProcessInfo.processInfo.environment
-let paths = Paths(home: environment["DIBS_HOME"] ?? NSHomeDirectory() + "/.phonedibs")
+let paths = Paths.standard
+let service = Bundle.main.executablePath ?? CommandLine.arguments[0]
 signal(SIGPIPE, SIG_IGN)
 
-func dial() -> Int32? {
-    guard var a = address(paths.socket) else { fail("socket path too long: \(paths.socket)", 69) }
-    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-    let size = socklen_t(MemoryLayout<sockaddr_un>.size)
-    let ok = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, size) } }
-    if ok == 0 { _ = fcntl(fd, F_SETFD, FD_CLOEXEC); return fd }
-    close(fd)
-    return nil
-}
-
-func spawnProcess(_ argv: [String], flags: Int32, log: String? = nil) -> pid_t? {
-    var attributes: posix_spawnattr_t?, actions: posix_spawn_file_actions_t?
-    posix_spawnattr_init(&attributes); posix_spawn_file_actions_init(&actions)
-    defer { posix_spawnattr_destroy(&attributes); posix_spawn_file_actions_destroy(&actions) }
-    var defaults = sigset_t()
-    sigemptyset(&defaults); sigaddset(&defaults, SIGPIPE); sigaddset(&defaults, SIGINT); sigaddset(&defaults, SIGTERM)
-    posix_spawnattr_setsigdefault(&attributes, &defaults)
-    posix_spawnattr_setflags(&attributes, Int16(flags | POSIX_SPAWN_SETSIGDEF))
-    if let log {
-        posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
-        posix_spawn_file_actions_addopen(&actions, 1, log, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
-        posix_spawn_file_actions_adddup2(&actions, 1, 2)
-    }
-    var args: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) } + [nil]
-    defer { args.forEach { free($0) } }
-    var pid: pid_t = 0
-    return posix_spawnp(&pid, argv[0], &actions, &attributes, &args, environ) == 0 ? pid : nil
-}
-
-/// Connects, starting the service if needed.
-func open() -> Line? {
-    if let fd = dial() { return Line(fd: fd) }
-    mkdir(paths.home, 0o700)
-    guard let me = Bundle.main.executablePath, spawnProcess([me, "serve"], flags: POSIX_SPAWN_SETSID, log: paths.log) != nil else { return nil }
-    for _ in 0..<150 {
-        usleep(20000)
-        if let fd = dial() { return Line(fd: fd) }
-    }
-    return nil
-}
-
 func ask(_ request: Request) -> Reply {
-    guard let line = open(), line.send(request), let reply = line.receive(Reply.self) else { fail("service unreachable, see \(paths.log)", 69) }
+    guard let line = paths.open(service: service), line.send(request), let reply = line.receive(Reply.self) else { fail("service unreachable, see \(paths.log)", 69) }
     return reply
 }
 
@@ -76,7 +38,8 @@ nonisolated(unsafe) var childGroup: pid_t = 0
 
 func exec(_ command: [String], _ client: Client, wait: Double) -> Never {
     let request = Request(.run, client: client, step: (command[0] as NSString).lastPathComponent, wait: wait)
-    guard var line = open(), line.send(request), let first = line.receive(Reply.self) else { fail("service unreachable, see \(paths.log)", 69) }
+    guard let opened = paths.open(service: service), opened.send(request), let first = opened.receive(Reply.self) else { fail("service unreachable, see \(paths.log)", 69) }
+    nonisolated(unsafe) var line = opened  // used by the reader thread only
     guard first.event == .granted else { fail(first.message ?? "not run", 75) }
     if let lost = first.message { FileHandle.standardError.write(Data("dibs: you had lost the phone (\(lost)); the screen may have changed\n".utf8)) }
 
@@ -99,7 +62,7 @@ func exec(_ command: [String], _ client: Client, wait: Double) -> Never {
                 kill(childGroup, SIGKILL)
                 return
             case nil:  // the service died: it restores our lease when it is back
-                guard let again = open(), again.send(request), again.receive(Reply.self)?.event == .granted else {
+                guard let again = paths.open(service: service), again.send(request), again.receive(Reply.self)?.event == .granted else {
                     lost.withLock { why = "service gone" }
                     kill(childGroup, SIGKILL)
                     return
@@ -113,6 +76,16 @@ func exec(_ command: [String], _ client: Client, wait: Double) -> Never {
     if let why = lost.withLock({ why }) { fail("stopped, you lost the phone: \(why)", 70) }
     let signalled = status & 0x7f
     exit(signalled == 0 ? (status >> 8) & 0xff : 128 + signalled)
+}
+
+/// Next to the app's resources, or in the source tree during development.
+func videoServer() throws -> Data {
+    let here = URL(fileURLWithPath: Bundle.main.executablePath ?? "").resolvingSymlinksInPath().deletingLastPathComponent()
+    var places = [here.appending(path: "../Resources/scrcpy-server")]
+    var folder = here
+    for _ in 0..<5 { folder.deleteLastPathComponent(); places.append(folder.appending(path: "vendor/scrcpy-server")) }
+    guard let data = places.lazy.compactMap({ try? Data(contentsOf: $0) }).first else { throw PhoneError("scrcpy server missing; run scripts/fetch-scrcpy.sh") }
+    return data
 }
 
 var arguments = Array(CommandLine.arguments.dropFirst())
@@ -142,9 +115,16 @@ case "acquire":
     let reply = ask(Request(.acquire, client: me, wait: wait))
     guard reply.event == .granted else { fail(reply.message ?? "not granted", 75) }
     print("yours, \(me.id)")
+case "shot":
+    guard let file = arguments.first else { fail("shot needs a file", 2) }
+    do {
+        guard let phone = try Adb.phones().first else { fail("no phone connected", 69) }
+        try Snapshot.png(serial: phone.serial, server: try videoServer()).write(to: URL(fileURLWithPath: file))
+        print(file)
+    } catch { fail(error.localizedDescription, 1) }
 case "release": _ = ask(Request(.release, client: me)); print("released")
-case "mine": _ = ask(Request(.takeover)); print("the phone is yours, agents are paused; hand it back with: dibs back")
-case "back": _ = ask(Request(.handback)); print("handed back")
+case "pause": _ = ask(Request(.takeover)); print("agents are paused, the phone is yours; go on with: dibs resume")
+case "resume": _ = ask(Request(.handback)); print("agents go on")
 case "kick": _ = ask(Request(.evict)); print("done")
 case "serve":
     var timeouts = Timeouts()

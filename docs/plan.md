@@ -15,7 +15,7 @@ PhoneDibs lets several coding agents share one real Android phone while you watc
 | | Contents | Done when |
 |---|---|---|
 | **M0** ✅ | Queue, service, CLI, secret checks | Never two holders in 100 competing runs; service under 15 MB |
-| **M1** | Menu bar app with live picture, queue and "Mine!"; adb driver; Claude Code plugin | Two sessions and a subagent share a phone, and taking it back stops them within one step |
+| **M1** | Menu bar app with live picture, queue and pause; adb driver; Claude Code plugin | Two sessions and a subagent share a phone, and pausing stops them within one step |
 | **M2** | `run`, `ui`, `tap`, `type`, `shot`, `read`, `web`, `install`, `log` | A week of daily use without the old tooling |
 | **M3** | KVM: GL.iNet Comet, PiKVM (experimental) | Picture and keyboard without adb; adb comes back after a reboot |
 | **M4** | Settings, pairing, onboarding, signed app, Homebrew | A newcomer gets from install to first tap in 10 minutes |
