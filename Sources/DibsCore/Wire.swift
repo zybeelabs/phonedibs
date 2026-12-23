@@ -4,6 +4,7 @@ import Foundation
 public struct Request: Codable, Sendable {
     public enum Op: String, Codable, Sendable { case status, watch, acquire, run, release, takeover, handback, evict, stop
         case fill, vaultAdd, vaultList, vaultRemove, decide
+        case kvmFind, kvmLook, kvmAdd, kvmRemove, kvmState, kvmKeys, kvmType, kvmVideo
     }
     public var v = 1
     public var op: Op
@@ -18,6 +19,10 @@ public struct Request: Codable, Sendable {
     public var user, enter: Bool?
     public var ask: Int?
     public var decision: Decision?
+    /// KVM: `name` is its address.
+    public var fingerprint: String?
+    public var keys: [String]?
+    public var text: String?
 
     public init(_ op: Op, client: Client? = nil, step: String? = nil, wait: Double? = nil) {
         self.op = op
@@ -141,6 +146,34 @@ public final class Line: @unchecked Sendable {
             }
             return true
         }
+    }
+
+    public func sendRaw(_ data: Data) -> Bool {
+        let framed = withUnsafeBytes(of: UInt32(data.count).bigEndian) { Data($0) } + data
+        return framed.withUnsafeBytes { raw in
+            var sent = 0
+            while sent < raw.count {
+                let n = write(fd, raw.baseAddress! + sent, raw.count - sent)
+                if n <= 0 { return false }
+                sent += n
+            }
+            return true
+        }
+    }
+
+    public func receiveRaw() -> Data? {
+        func take(_ n: Int) -> Data? {
+            while buffer.count < n {
+                var chunk = [UInt8](repeating: 0, count: 65536)
+                let got = read(fd, &chunk, chunk.count)
+                if got <= 0 { return nil }
+                buffer.append(contentsOf: chunk[0..<got])
+            }
+            defer { buffer = Data(buffer.dropFirst(n)) }
+            return Data(buffer.prefix(n))
+        }
+        guard let n = take(4)?.reduce(0, { $0 << 8 | Int($1) }), n < 16 << 20 else { return nil }
+        return take(n)
     }
 
     public func receive<T: Decodable>(_: T.Type) -> T? {

@@ -18,6 +18,9 @@ One JSON object per line over the Unix socket `~/.phonedibs/s`. Only the same us
 | `fill` | Types a stored login into the focused field; needs the phone and a permission |
 | `vaultList`, `vaultAdd`, `vaultRemove` | Names of the logins; saving and deleting ask for Touch ID |
 | `decide` | A person's answer to an agent that wants to sign in: `once`, `today` or `no` |
+| `kvmFind`, `kvmLook`, `kvmAdd`, `kvmRemove` | Search for a KVM, read its certificate, store it, forget it |
+| `kvmState`, `kvmKeys`, `kvmType` | State and keyboard; the keyboard needs the phone's turn |
+| `kvmVideo` | After `ok`, H.264 follows as frames with a 4-byte length in front |
 | `stop` | Ends the service |
 
 Replies carry an `event`: `ok`, `granted`, `busy`, `paused`, `resumed`, `revoked` or `error`. `busy` always means that nothing ran.

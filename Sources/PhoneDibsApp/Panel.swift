@@ -13,6 +13,17 @@ struct Panel: View {
             ForEach(model.status.asks, id: \.id) { question($0) }
             if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(.red) }
             screen
+            if model.viaKVM {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Label("adb is gone. You see it over HDMI.", systemImage: "cable.connector")
+                        Spacer()
+                        Button(model.healing ? "Working ..." : "Bring it back") { model.heal() }.controlSize(.small).disabled(model.healing)
+                    }
+                    if !model.healed.isEmpty { Text(model.healed).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                }
+                .font(.caption)
+            }
             TimelineView(.periodic(from: .now, by: 1)) { time in
                 people(late: time.date.timeIntervalSince(model.statusAt))
             }
@@ -67,7 +78,7 @@ struct Panel: View {
     private var screen: some View {
         ZStack {
             Color.black
-            VideoView(layer: model.layer).opacity(model.picture == .live ? 1 : 0)
+            VideoView(layer: model.layer, crop: model.viaKVM).opacity(model.picture == .live ? 1 : 0)
             switch model.picture {
             case .live: EmptyView()
             case .connecting: ProgressView().controlSize(.small).tint(.white)
@@ -127,14 +138,15 @@ struct Panel: View {
 
 private struct VideoView: NSViewRepresentable {
     let layer: AVSampleBufferDisplayLayer
+    let crop: Bool
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         view.layer = layer
         view.wantsLayer = true
-        layer.videoGravity = .resizeAspect
         return view
     }
 
-    func updateNSView(_: NSView, context: Context) {}
+    /// The KVM sends the phone in the middle of a wide picture.
+    func updateNSView(_: NSView, context: Context) { layer.videoGravity = crop ? .resizeAspectFill : .resizeAspect }
 }

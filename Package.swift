@@ -10,6 +10,7 @@ let package = Package(
         .target(name: "PhoneLink"),
         .executableTarget(name: "dibs", dependencies: ["DibsCore", "PhoneLink"]),
         .executableTarget(name: "PhoneDibsApp", dependencies: ["DibsCore", "PhoneLink"]),
+        .executableTarget(name: "kvmprobe", dependencies: ["PhoneLink"], path: "Tests/kvmprobe"),
         .testTarget(name: "DibsCoreTests", dependencies: ["DibsCore", "PhoneLink"]),
     ]
 )

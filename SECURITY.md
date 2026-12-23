@@ -21,7 +21,17 @@ Please write to [hello@zybee.ai](mailto:hello@zybee.ai) and do not open a public
 - **Sealed program.** The hardened runtime of macOS keeps other programs from loading code into PhoneDibs.
 - **On its way** the password travels over a socket, never in a command line.
 
-What remains: an agent that controls the phone could uncover a password after it was typed, for example with the eye symbol next to the field or through Chrome's developer tools. PhoneDibs also trusts that an installed app is genuine. **Store test accounts only.**
+## KVM
+
+- **One device, one certificate.** You confirm the fingerprint of the KVM's certificate once. After that PhoneDibs compares it on every connection, before the first byte is sent. A device with another certificate gets nothing, not even a request, and redirects are not followed. `scripts/kvm-check.sh` tries this with imitations.
+- **The password** is in the Keychain and is used by the service only. No command returns it, and `dibs fill` cannot reach it.
+- **Searching** looks at the Mac's own networks (/24) for devices that answer on port 443, and only when you ask for it or when a known KVM has a new address.
+- **Whoever controls the KVM controls the phone.** Give the KVM a strong password of its own and do not expose it to the internet.
+- **Questions of the phone stay yours.** If Android asks whether to allow debugging on a new network, PhoneDibs stops and tells you.
+
+## What remains
+
+An agent that controls the phone could uncover a password after it was typed, for example with the eye symbol next to the field or through Chrome's developer tools. PhoneDibs also trusts that an installed app is genuine. **Store test accounts only.**
 
 PhoneDibs does not handle payments and never will: no cards, no wallets, no purchases.
 

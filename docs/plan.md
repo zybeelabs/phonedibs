@@ -18,7 +18,7 @@ PhoneDibs gives your agents a phone of their own: one real Android phone that se
 | **M1a** ✅ | Live picture, pause by hand and by touch, logins that agents use without seeing them | `scripts/app-check.sh` and `scripts/vault-check.sh` pass on a real phone |
 | **M1** | Menu bar app with live picture, queue and pause; adb driver; Claude Code plugin | Two sessions and a subagent share a phone, and pausing stops them within one step |
 | **M2** | `run`, `ui`, `tap`, `type`, `shot`, `read`, `web`, `install`, `log` | A week of daily use without the old tooling |
-| **M3** | KVM: GL.iNet Comet, PiKVM (experimental) | Picture and keyboard without adb; adb comes back after a reboot |
+| **M3** (Comet ✅) | KVM: GL.iNet Comet, PiKVM (experimental, tried only against an imitation) | Picture and keyboard without adb; adb comes back after a reboot |
 | **M4** | Settings, pairing, onboarding, signed app, Homebrew | A newcomer gets from install to first tap in 10 minutes |
 | **M5** | Beta | Three outside users, two phones that are not Samsung, one PiKVM |
 | **M6** | Release | |

@@ -32,6 +32,7 @@ struct MoveIn: View {
                 Text("What is it called?").font(.headline)
                 TextField("Robin", text: $name).textFieldStyle(.roundedBorder).onSubmit(finish)
             }
+            KVMSection(model: model)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Tell your agents").font(.headline)
                 HStack {

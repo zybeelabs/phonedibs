@@ -20,6 +20,8 @@ cat >"$app/Contents/Info.plist" <<'P'
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>PhoneDibs talks to your phone and, if you have one, to your KVM on this network.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 P
 # The hardened runtime keeps foreign code out of the program that the Keychain trusts.

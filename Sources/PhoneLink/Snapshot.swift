@@ -6,7 +6,9 @@ import VideoToolbox
 
 public enum Snapshot {
     /// The current screen as a PNG, taken from the first video frame.
-    public static func png(serial: String, server: Data, maxSize: Int = 0) throws -> Data {
+    public static func png(serial: String, server: Data) throws -> Data { try png(image(serial: serial, server: server)) }
+
+    public static func image(serial: String, server: Data, maxSize: Int = 0) throws -> CGImage {
         guard Adb.isAwake(serial) else { throw PhoneError("the phone's screen is off") }
         let mirror = Mirror(serial: serial, server: server)
         DispatchQueue.global().asyncAfter(deadline: .now() + 8) { mirror.stop() }
@@ -21,6 +23,10 @@ public enum Snapshot {
             if image == nil, !(error is CancellationError) { throw error }
         }
         guard let image else { throw PhoneError("no picture from the phone") }
+        return image
+    }
+
+    public static func png(_ image: CGImage) throws -> Data {
         let out = NSMutableData()
         guard let target = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil) else { throw PhoneError("cannot write PNG") }
         CGImageDestinationAddImage(target, image, nil)
@@ -28,7 +34,7 @@ public enum Snapshot {
         return out as Data
     }
 
-    private static func decode(_ sample: CMSampleBuffer) -> CGImage? {
+    public static func decode(_ sample: CMSampleBuffer) -> CGImage? {
         guard let format = CMSampleBufferGetFormatDescription(sample) else { return nil }
         var session: VTDecompressionSession?
         nonisolated(unsafe) var image: CGImage?  // written once, before the wait below returns

@@ -20,6 +20,8 @@ dibs: a phone for your agents
   dibs kick                     take the phone away from the current agent
   dibs skill                    instructions for an agent
   dibs check                    is it really a phone of their own?
+  dibs read                     text on the screen with coordinates
+  dibs kvm                      Comet or PiKVM: see `dibs kvm help`
 
   --as NAME      tells subagents of one session apart
   --wait SECONDS how long to wait (default 90)
@@ -199,6 +201,12 @@ case "fill":
     }
     answer(ask(r))
 case "vault": vault(arguments)
+case "read":
+    do {
+        let image = try screen()
+        for l in try Reader.lines(image) { print("\"\(l.text)\" @\(Int(l.x * Double(image.width))),\(Int(l.y * Double(image.height)))") }
+    } catch { fail(error.localizedDescription, 1) }
+case "kvm": kvmCommand(arguments, wait: wait)
 case "check":
     do {
         guard let phone = try Adb.phones().first else { fail("no phone connected", 69) }
@@ -212,8 +220,7 @@ case "skill":
 case "shot":
     guard let file = arguments.first else { fail("shot needs a file", 2) }
     do {
-        guard let phone = try Adb.phones().first else { fail("no phone connected", 69) }
-        try Snapshot.png(serial: phone.serial, server: try videoServer()).writePrivately(to: file)
+        try Snapshot.png(try screen()).writePrivately(to: file)
         print(file)
     } catch { fail(error.localizedDescription, 1) }
 case "release": _ = ask(Request(.release, client: me)); print("released")

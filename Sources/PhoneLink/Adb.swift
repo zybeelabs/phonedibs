@@ -122,6 +122,15 @@ public enum Adb {
         return phones
     }
 
+    /// Connects over the network, like `adb connect`.
+    public static func join(_ address: String) throws {
+        guard address.wholeMatch(of: /\d{1,3}(\.\d{1,3}){3}:\d{4,5}/) != nil else { throw PhoneError("not an address") }
+        let stream = try connect()
+        stream.setTimeout(8)
+        try stream.request("host:connect:" + address)
+        _ = try stream.lengthPrefixed()
+    }
+
     public static func open(_ serial: String, _ service: String) throws -> AdbStream {
         let stream = try connect()
         try stream.request("host:transport:" + serial)

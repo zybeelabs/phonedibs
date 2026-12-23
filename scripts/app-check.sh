@@ -9,5 +9,5 @@ until "$bin/dibs" status | grep -q "now .*checkout"; do sleep 0.1; done
 sleep 4.5; footprint -p "$(pgrep -f -- '--selftest' | head -1)" | grep -oE 'Footprint: [0-9.]+ [KMG]B' | head -1
 wait $app; wait $one
 for a in checkout login; do "$bin/dibs" release --as $a >/dev/null; done
-grep -q 'agent: picture=live.*holder=.*checkout queue=1 yours=false' "$out/app.txt" &&
+grep -q 'agent: picture=live hdmi=false.*holder=.*checkout queue=1 yours=false' "$out/app.txt" &&
   grep -q 'paused: .*yours=true' "$out/app.txt" && grep -q 'resumed: .*yours=false' "$out/app.txt" && echo "ok    app" || { echo "FAIL  app"; exit 1; }

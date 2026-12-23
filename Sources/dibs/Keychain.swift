@@ -4,6 +4,10 @@ import LocalAuthentication
 import PhoneLink
 import Security
 
+struct KVMRecord: Codable {
+    var host, user, password, fingerprint: String
+}
+
 /// Entries in the login keychain. Only the program that saved them reads them without asking the user.
 /// User name and allowed places are inside the secret, so nobody can widen them from outside.
 enum Keychain {
@@ -17,21 +21,29 @@ enum Keychain {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: prefix + name, kSecAttrAccount: name]
     }
 
-    static func save(_ entry: Entry) throws {
-        try? remove(entry.name)
-        var item = query(entry.name)
-        item[kSecAttrLabel] = "PhoneDibs: \(entry.name)"
-        item[kSecValueData] = try JSONEncoder().encode(entry)
+    static func save(_ entry: Entry) throws { try store(entry.name, JSONEncoder().encode(entry)) }
+    static func load(_ name: String) throws -> Entry? { try raw(name).map { try JSONDecoder().decode(Entry.self, from: $0) } }
+
+    /// The slash keeps it out of reach for `fill` and `vault`: it is no valid name there.
+    static let kvm = "kvm/main"
+    static func saveKVM(_ record: KVMRecord) throws { try store(kvm, JSONEncoder().encode(record)) }
+    static func loadKVM() throws -> KVMRecord? { try raw(kvm).map { try JSONDecoder().decode(KVMRecord.self, from: $0) } }
+
+    private static func store(_ name: String, _ secret: Data) throws {
+        try? remove(name)
+        var item = query(name)
+        item[kSecAttrLabel] = "PhoneDibs: \(name)"
+        item[kSecValueData] = secret
         try check(SecItemAdd(item as CFDictionary, nil))
     }
 
-    static func load(_ name: String) throws -> Entry? {
+    private static func raw(_ name: String) throws -> Data? {
         var item = query(name), found: CFTypeRef?
         item[kSecReturnData] = true
         let status = SecItemCopyMatching(item as CFDictionary, &found)
         if status == errSecItemNotFound { return nil }
         try check(status)
-        return try (found as? Data).map { try JSONDecoder().decode(Entry.self, from: $0) }
+        return found as? Data
     }
 
     /// Somebody else's entry. macOS itself asks the user whether PhoneDibs may read it.

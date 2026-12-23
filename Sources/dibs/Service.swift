@@ -12,6 +12,7 @@ final class Service: @unchecked Sendable {
     let changed = NSCondition()
     var broker: Broker
     var grants = Grants()
+    let kvm = KVMLink()
     private var saved: Saved
     private var connections = 0
     private var lastSeen = uptime()
@@ -113,7 +114,7 @@ final class Service: @unchecked Sendable {
         case .handback: broker.handBack(now: uptime())
         case .evict: broker.evict(why: "removed by the user")
         case .stop: stopping = true
-        case .fill, .vaultAdd, .vaultList, .vaultRemove, .decide:
+        case .fill, .vaultAdd, .vaultList, .vaultRemove, .decide, .kvmFind, .kvmLook, .kvmAdd, .kvmRemove, .kvmState, .kvmKeys, .kvmType, .kvmVideo:
             changed.unlock()
             reply = desk(r, line)
             changed.lock()

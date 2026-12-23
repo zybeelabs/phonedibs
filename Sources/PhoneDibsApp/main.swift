@@ -91,7 +91,7 @@ import SwiftUI
         }
         func report(_ name: String) {
             let m = model, s = m.status
-            print("\(name): picture=\(m.picture) frames=\(m.frames) renderer=\(m.layer.sampleBufferRenderer.status.rawValue) "
+            print("\(name): picture=\(m.picture) hdmi=\(m.viaKVM) frames=\(m.frames) renderer=\(m.layer.sampleBufferRenderer.status.rawValue) "
                 + "holder=\(s.holder?.id ?? "-") queue=\(s.queue.count) yours=\(s.takenOver)")
             fflush(stdout)
             guard let view = popover.contentViewController?.view, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }

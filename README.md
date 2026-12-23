@@ -6,7 +6,7 @@ by [Zybee Labs](https://zybee.ai)
 
 Take the old Android out of the drawer, give it an account of its own and plug it in. Your coding agents install, tap, test and sign in on it. When several want it, they call dibs. You look over their shoulder from the menu bar. [Why they need their own](MANIFESTO.md)
 
-> Early development. The queue, `dibs exec` and a first menu bar app with live picture work today. So do logins that agents can use without seeing them. Scripts and KVM support are being built; see [the plan](docs/plan.md).
+> Early development. The queue, `dibs exec` and a first menu bar app with live picture work today. So do logins that agents can use without seeing them. The Comet works too; PiKVM support still waits for somebody with the hardware. Scripts are being built; see [the plan](docs/plan.md).
 
 ```sh
 dibs exec -- adb shell input tap 540 1200   # waits for its turn, keeps others out meanwhile
@@ -23,6 +23,7 @@ Two agents on one phone install over each other's app and tap into each other's 
 - **Nobody blocks the phone forever.** Dead processes, idle agents and stuck commands lose it by themselves.
 - **You are welcome to drop by.** Watch live from the menu bar, wherever the phone lies. `dibs pause` and `dibs resume` stop the agents for a while. (Experimental: they also wait a moment when somebody touches the phone.)
 - **Agents sign in without seeing your password.** `dibs fill shop` types a stored login into the field with the cursor. Each login works only on the sites and in the apps you named, and the first time you have to allow it.
+- **Sees the phone even without adb.** With a GL.iNet Comet, or a PiKVM (experimental), the live picture and the keyboard work over HDMI and USB. `dibs kvm heal` switches Wireless debugging back on after a restart.
 - **Small.** The service uses about 2 MB and quits when nobody needs it. (`scripts/e2e.sh memory` measures it.)
 
 ## Tell your agents

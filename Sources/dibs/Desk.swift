@@ -44,8 +44,10 @@ extension Service {
                     changed.broadcast()
                 }
                 return Reply(.ok, decision == .no ? "refused" : "allowed")
-            default:
+            case .fill:
                 return try fill(r, line)
+            default:
+                return try kvmDesk(r, line)
             }
         } catch {
             return Reply(.error, error.localizedDescription)

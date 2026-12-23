@@ -16,10 +16,14 @@ import PhoneLink
     func rename(_ text: String) {
         let new = plain(text.trimmingCharacters(in: .whitespaces))
         name = new.isEmpty ? phone?.model ?? "Phone" : new
-        try? Settings(phoneName: name).save()
+        Settings.change { $0.phoneName = name }
     }
 
     var aspect = 9.0 / 19.5
+    /// adb is gone and the picture comes over HDMI.
+    var viaKVM = false
+    var healing = false
+    var healed = ""
     @ObservationIgnored var statusChanged: () -> Void = {}
     @ObservationIgnored let layer = AVSampleBufferDisplayLayer()
     @ObservationIgnored private(set) var frames = 0
@@ -27,6 +31,7 @@ import PhoneLink
     @ObservationIgnored private let paths = Paths.standard
     @ObservationIgnored private let tool = Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "dibs").path
     @ObservationIgnored private var mirror: Mirror?
+    @ObservationIgnored private var hdmi: Line?
     @ObservationIgnored private var viewing = 0
 
     // MARK: service
@@ -84,7 +89,10 @@ import PhoneLink
             while true {
                 let outcome: Picture
                 do {
-                    guard let phone = try Adb.phones().first else { throw PhoneError("No phone connected") }
+                    guard let phone = try Adb.phones().first else {
+                        try self?.watchHDMI(round)
+                        throw PhoneError("No phone connected")
+                    }
                     guard let url = Bundle.main.url(forResource: "scrcpy-server", withExtension: nil), let server = try? Data(contentsOf: url)
                     else { throw PhoneError("The app is incomplete; please install it again") }
                     if Adb.isAwake(phone.serial) {
@@ -114,7 +122,61 @@ import PhoneLink
         viewing += 1
         mirror?.stop()
         mirror = nil
+        hdmi?.stop()
+        hdmi = nil
         layer.sampleBufferRenderer.flush(removingDisplayedImage: true)
+    }
+
+    /// The picture through the KVM. Returns when there is none, throws when it ends.
+    private nonisolated func watchHDMI(_ round: Int) throws {
+        let (paths, tool) = DispatchQueue.main.sync { MainActor.assumeIsolated { (self.paths, self.tool) } }
+        guard let line = paths.open(service: tool), line.send(Request(.kvmVideo)), let first = line.receive(Reply.self) else { return }
+        guard first.event == .ok else {
+            if first.message?.contains("there is no KVM") == true { return }
+            throw PhoneError("No phone over adb. \(first.message ?? "")")
+        }
+        let mine = DispatchQueue.main.sync { MainActor.assumeIsolated { () -> Bool in
+            guard round == viewing else { return false }
+            hdmi = line
+            viaKVM = true
+            aspect = Settings.load().phoneAspect ?? 9 / 19.5
+            return true
+        } }
+        guard mine else { return }
+        var picture = KVMPicture()
+        while let data = line.receiveRaw() {
+            guard let sample = picture.sample(data) else { continue }
+            nonisolated(unsafe) let event = Mirror.Event.frame(sample, key: false)
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.show(event, round) } }
+            // As soon as adb is back, its sharper picture takes over.
+            if Int.random(in: 0..<200) == 0, (try? Adb.phones().first) != nil { break }
+        }
+        throw CancellationError()
+    }
+
+    func heal() {
+        healing = true
+        healed = ""
+        let tool = tool
+        Task {
+            healed = await Task.detached {
+                let p = Process(), pipe = Pipe()
+                p.executableURL = URL(fileURLWithPath: tool)
+                p.arguments = ["kvm", "heal", "--as", "robin-doctor"]
+                p.standardOutput = pipe
+                p.standardError = pipe
+                guard (try? p.run()) != nil else { return "That did not work" }
+                let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                p.waitUntilExit()
+                let r = Process()
+                r.executableURL = p.executableURL
+                r.arguments = ["release", "--as", "robin-doctor"]
+                r.standardOutput = FileHandle.nullDevice
+                try? r.run()
+                return text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "dibs: ", with: "")
+            }.value
+            healing = false
+        }
     }
 
     func wake() {
@@ -125,6 +187,7 @@ import PhoneLink
     private func adopt(_ new: Mirror, _ phone: Phone, _ round: Int) -> Bool {
         guard round == viewing else { return false }
         mirror = new
+        viaKVM = false
         self.phone = phone
         return true
     }
@@ -138,7 +201,9 @@ import PhoneLink
     private func show(_ event: Mirror.Event, _ round: Int) {
         guard round == viewing else { return }
         switch event {
-        case let .size(width, height): aspect = Double(width) / Double(max(height, 1))
+        case let .size(width, height):
+            aspect = Double(width) / Double(max(height, 1))
+            if aspect < 1, abs((Settings.load().phoneAspect ?? 0) - aspect) > 0.001 { Settings.change { $0.phoneAspect = aspect } }
         case let .frame(sample, _):
             if layer.sampleBufferRenderer.status == .failed { layer.sampleBufferRenderer.flush() }
             layer.sampleBufferRenderer.enqueue(sample)
