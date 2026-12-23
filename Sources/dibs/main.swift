@@ -176,6 +176,14 @@ while let word = arguments.first {
     arguments.removeFirst()
 }
 arguments = rest
+// Through the link in the terminal, macOS would take us for another program and prepare text recognition anew (30 s).
+if command == "read" || command == "warmup" || (command == "kvm" && ["read", "heal"].contains(arguments.first)) {
+    let real = URL(fileURLWithPath: service).resolvingSymlinksInPath().path
+    if real != service {
+        var all: [UnsafeMutablePointer<CChar>?] = ([real] + CommandLine.arguments.dropFirst()).map { strdup($0) } + [nil]
+        execv(real, &all)
+    }
+}
 let me = caller(as: name, claudePID: environment["CLAUDE_PID"].flatMap(Int32.init))
 
 switch command {
