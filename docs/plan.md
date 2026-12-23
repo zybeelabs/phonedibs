@@ -15,17 +15,27 @@ PhoneDibs gives your agents a phone of their own: one real Android phone that se
 | | Contents | Done when |
 |---|---|---|
 | **M0** ✅ | Queue, service, CLI, secret checks | Never two holders in 100 competing runs; service under 15 MB |
-| **M1a** ✅ | Live picture, pause by hand and by touch, logins that agents use without seeing them | `scripts/app-check.sh` and `scripts/vault-check.sh` pass on a real phone |
-| **M1** | Menu bar app with live picture, queue and pause; adb driver; Claude Code plugin | Two sessions and a subagent share a phone, and pausing stops them within one step |
-| **M2** | `run`, `ui`, `tap`, `type`, `shot`, `read`, `web`, `install`, `log` | A week of daily use without the old tooling |
+| **M1** ✅ | Menu bar app with live picture, queue and pause; logins that agents use without seeing them; Claude Code plugin | `scripts/app-check.sh` and `scripts/vault-check.sh` pass on a real phone |
+| **M2** (`shot`, `read` ✅) | Click and type in the live picture; `run`, `ui`, `tap`, `type`, `web`, `install`, `log` | A week of daily use without the old tooling |
 | **M3** (Comet ✅) | KVM: GL.iNet Comet, PiKVM (experimental, tried only against an imitation) | Picture and keyboard without adb; adb comes back after a reboot |
-| **M4** | Settings, pairing, onboarding, signed app, Homebrew | A newcomer gets from install to first tap in 10 minutes |
+| **M4** (setup ✅) | Setup, pairing by QR code, signed and notarised app, icon, Homebrew | A newcomer gets from install to first tap in 10 minutes |
 | **M5** | Beta | Three outside users, two phones that are not Samsung, one PiKVM |
 | **M6** | Release | |
 
-Not confirmed yet: the pause on touch has only been tested with made-up sensor lines, not with a real finger.
+Not confirmed yet:
 
-Known gap for M1: if a shell kills `phonedibs exec` with SIGKILL, the wrapped command keeps running without the phone being reserved.
+- The pause on touch has only been tested with made-up sensor lines, not with a real finger.
+- PiKVM has only been tested against an imitation.
+- `phonedibs kvm heal` works up to Android's question about the network, where it stops on purpose. A run after a real restart of the phone is missing.
+- The public skill has not been tried by an agent yet.
+
+Known gaps:
+
+- If a shell kills `phonedibs exec` with SIGKILL, the wrapped command keeps running without the phone being reserved.
+- Tools with a service of their own are not stopped by a pause until their next command.
+- "Allow once" covers one field, not a whole sign-in.
+
+Before the first release: an independent security review, automatic tests on GitHub, a notarised app.
 
 ## Compatibility goal for version 1
 
