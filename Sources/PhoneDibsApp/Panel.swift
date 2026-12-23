@@ -1,5 +1,5 @@
 import AVFoundation
-import DibsCore
+import PhoneDibsCore
 import SwiftUI
 
 struct Panel: View {

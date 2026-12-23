@@ -1,4 +1,4 @@
-import DibsCore
+import PhoneDibsCore
 import LocalAuthentication
 import PhoneLink
 import SwiftUI
@@ -101,7 +101,7 @@ struct Setup: View {
         }
     }
 
-    private let sentence = "Run `dibs skill` and follow it whenever you need a phone."
+    private let sentence = "Run `phonedibs skill` and follow it whenever you need a phone."
 
     private func finish() {
         Settings.change { $0.setupDone = true }

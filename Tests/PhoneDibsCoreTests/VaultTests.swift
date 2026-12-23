@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import DibsCore
+@testable import PhoneDibsCore
 @testable import PhoneLink
 
 private func entry(apps: [String] = [], sites: [String] = []) -> Entry {

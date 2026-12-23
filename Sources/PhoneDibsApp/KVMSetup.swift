@@ -1,5 +1,5 @@
 import AppKit
-import DibsCore
+import PhoneDibsCore
 import Observation
 import SwiftUI
 

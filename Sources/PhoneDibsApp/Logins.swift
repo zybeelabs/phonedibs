@@ -1,4 +1,4 @@
-import DibsCore
+import PhoneDibsCore
 import SwiftUI
 
 /// Saving and deleting ask for Touch ID in the service. This window never receives a stored password.

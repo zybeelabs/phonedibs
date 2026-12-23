@@ -1,4 +1,4 @@
-import DibsCore
+import PhoneDibsCore
 import Foundation
 import PhoneLink
 
@@ -62,7 +62,7 @@ extension Service {
             guard let lease = broker.lease, broker.begin(c.id, generation: lease.generation, step: step, now: uptime()) else { return nil }
             return lease.generation
         }
-        guard let generation else { return Reply(.busy, "not run: you do not have the phone. First: dibs acquire") }
+        guard let generation else { return Reply(.busy, "not run: you do not have the phone. First: phonedibs acquire") }
         defer {
             changed.withLock {
                 grants.withdraw(c.id, name)
@@ -71,7 +71,7 @@ extension Service {
             }
         }
         guard let phone = try Adb.phones().first else { throw PhoneError("no phone connected") }
-        guard let entry = try Keychain.load(name) else { throw PhoneError("there is no entry \(name). A person can add it with: dibs vault add \(name)") }
+        guard let entry = try Keychain.load(name) else { throw PhoneError("there is no entry \(name). A person can add it with: phonedibs vault add \(name)") }
 
         func look() throws -> (Field, Place) {
             let field = try Field.focused(phone.serial)

@@ -1,37 +1,37 @@
-import DibsCore
+import PhoneDibsCore
 import Foundation
 import PhoneLink
 
 let usage = """
-dibs: a phone for your agents
+phonedibs: a phone for your agents
 
-  dibs status [--json]          who has the phone, who waits
-  dibs setup [kvm]              open the setup window
-  dibs exec [--] COMMAND ...    wait for the phone, run COMMAND, keep others out meanwhile
-  dibs acquire                  wait for the phone and keep it between commands
-  dibs release                  done; the next one may go
-  dibs shot FILE.png [--sharp]  picture of the screen; needs no turn. --sharp: from the phone itself
-  dibs fill NAME [--enter]      type a stored password into the field with the cursor
-  dibs fill NAME --user         type its user name
-  dibs vault list               names of the stored logins
-  dibs vault add NAME --user USER [--site HOST] [--app ID]
-  dibs vault remove NAME        both only for a person, with Touch ID
-  dibs vault allow|today|deny ID  answer an agent that wants to sign in
-  dibs pause / dibs resume      agents stop where they are / go on
-  dibs kick                     take the phone away from the current agent
-  dibs skill                    instructions for an agent
-  dibs check                    is it really a phone of their own?
-  dibs read                     text on the screen with coordinates
-  dibs kvm                      Comet or PiKVM: see `dibs kvm help`
+  phonedibs status [--json]          who has the phone, who waits
+  phonedibs setup [kvm]              open the setup window
+  phonedibs exec [--] COMMAND ...    wait for the phone, run COMMAND, keep others out meanwhile
+  phonedibs acquire                  wait for the phone and keep it between commands
+  phonedibs release                  done; the next one may go
+  phonedibs shot FILE.png [--sharp]  picture of the screen; needs no turn. --sharp: from the phone itself
+  phonedibs fill NAME [--enter]      type a stored password into the field with the cursor
+  phonedibs fill NAME --user         type its user name
+  phonedibs vault list               names of the stored logins
+  phonedibs vault add NAME --user USER [--site HOST] [--app ID]
+  phonedibs vault remove NAME        both only for a person, with Touch ID
+  phonedibs vault allow|today|deny ID  answer an agent that wants to sign in
+  phonedibs pause / phonedibs resume      agents stop where they are / go on
+  phonedibs kick                     take the phone away from the current agent
+  phonedibs skill                    instructions for an agent
+  phonedibs check                    is it really a phone of their own?
+  phonedibs read                     text on the screen with coordinates
+  phonedibs kvm                      Comet or PiKVM: see `phonedibs kvm help`
 
   --as NAME      tells subagents of one session apart
-  --wait SECONDS how long to wait (default 90)
+  --wait SECONDS how long to wait, 90 by default
 
 Exit codes: 69 service unreachable, 70 phone lost while running, 75 not run because still waiting
 """
 
 func fail(_ message: String, _ code: Int32) -> Never {
-    FileHandle.standardError.write(Data("dibs: \(message)\n".utf8))
+    FileHandle.standardError.write(Data("phonedibs: \(message)\n".utf8))
     exit(code)
 }
 
@@ -52,7 +52,7 @@ func exec(_ command: [String], _ client: Client, wait: Double) -> Never {
     guard let opened = paths.open(service: service), opened.send(request), let first = opened.receive(Reply.self) else { fail("service unreachable, see \(paths.log)", 69) }
     nonisolated(unsafe) var line = opened  // used by the reader thread only
     guard first.event == .granted else { fail(first.message ?? "not run", 75) }
-    if let lost = first.message { FileHandle.standardError.write(Data("dibs: you had lost the phone (\(lost)); the screen may have changed\n".utf8)) }
+    if let lost = first.message { FileHandle.standardError.write(Data("phonedibs: you had lost the phone (\(lost)); the screen may have changed\n".utf8)) }
 
     // adb lists a phone once per cable and network; without a choice every adb command would fail.
     if environment["ANDROID_SERIAL"] == nil, let phone = try? Adb.phones().first { setenv("ANDROID_SERIAL", phone.serial, 1) }
@@ -127,7 +127,7 @@ func vault(_ words: [String]) {
             case "--user": entry.user = value
             case "--site": entry.sites.append(value.lowercased())
             case "--app": entry.apps.append(value)
-            default: fail("unknown option. A password is never an argument; dibs asks for it", 2)
+            default: fail("unknown option. A password is never an argument; phonedibs asks for it", 2)
             }
         }
         if let problem = entry.problem { fail(problem, 2) }
@@ -141,7 +141,7 @@ func vault(_ words: [String]) {
 
 /// Only from a real terminal: a password in a pipe or an argument has already been seen by somebody.
 func hiddenLine(_ prompt: String) -> String {
-    #if DIBS_TEST
+    #if PHONEDIBS_TEST
     return readLine() ?? ""
     #else
     var buffer = [CChar](repeating: 0, count: 1024)
@@ -238,13 +238,13 @@ case "shot":
         print(file)
     } catch { fail(error.localizedDescription, 1) }
 case "release": _ = ask(Request(.release, client: me)); print("released")
-case "pause": _ = ask(Request(.takeover)); print("agents are paused; go on with: dibs resume")
+case "pause": _ = ask(Request(.takeover)); print("agents are paused; go on with: phonedibs resume")
 case "resume": _ = ask(Request(.handback)); print("agents go on")
 case "kick": _ = ask(Request(.evict)); print("done")
 case "serve":
     var timeouts = Timeouts()
-    if let v = environment["DIBS_IDLE"].flatMap(Double.init) { timeouts.idleContended = v }
-    exit(Service(paths, timeouts: timeouts).run(idleExit: environment["DIBS_IDLE_EXIT"].flatMap(Double.init) ?? 600, watchTouches: environment["DIBS_TOUCH"] != "0") ? 0 : 1)
+    if let v = environment["PHONEDIBS_IDLE"].flatMap(Double.init) { timeouts.idleContended = v }
+    exit(Service(paths, timeouts: timeouts).run(idleExit: environment["PHONEDIBS_IDLE_EXIT"].flatMap(Double.init) ?? 600, watchTouches: environment["PHONEDIBS_TOUCH"] != "0") ? 0 : 1)
 case "stop": _ = ask(Request(.stop))
 case "help", "-h", "--help": print(usage)
 default: fail("unknown command \(command)\n\n\(usage)", 2)

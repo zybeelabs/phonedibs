@@ -11,7 +11,7 @@ public struct Paths: Sendable {
     public init(home: String) { self.home = home }
 
     public static var standard: Paths {
-        Paths(home: ProcessInfo.processInfo.environment["DIBS_HOME"] ?? NSHomeDirectory() + "/.phonedibs")
+        Paths(home: ProcessInfo.processInfo.environment["PHONEDIBS_HOME"] ?? NSHomeDirectory() + "/.phonedibs")
     }
 
     func dial() -> Line? {

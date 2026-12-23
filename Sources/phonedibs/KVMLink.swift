@@ -1,4 +1,4 @@
-import DibsCore
+import PhoneDibsCore
 import Foundation
 import PhoneLink
 
@@ -33,14 +33,14 @@ final class KVMLink: @unchecked Sendable {
     }
 
     private func connect() throws -> KVM {
-        #if DIBS_TEST
-        if let test = ProcessInfo.processInfo.environment["DIBS_TEST_KVM"]?.split(separator: " ").map(String.init), test.count == 3 {
+        #if PHONEDIBS_TEST
+        if let test = ProcessInfo.processInfo.environment["PHONEDIBS_TEST_KVM"]?.split(separator: " ").map(String.init), test.count == 3 {
             let kvm = try KVM(host: test[0], fingerprint: test[1])
             try kvm.use(token: String(decoding: try Data(contentsOf: URL(fileURLWithPath: test[2])), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
             return kvm
         }
         #endif
-        guard let record = try Keychain.loadKVM() else { throw PhoneError("there is no KVM yet. A person can add one with: dibs kvm add") }
+        guard let record = try Keychain.loadKVM() else { throw PhoneError("there is no KVM yet. A person can add one with: phonedibs kvm add") }
         func login(_ host: String) throws -> KVM {
             let kvm = try KVM(host: host, fingerprint: record.fingerprint)
             do { try kvm.login(user: record.user, password: record.password) } catch { kvm.close(); throw error }
@@ -118,7 +118,7 @@ extension Service {
             guard let c = r.client, let lease = broker.lease, broker.begin(c.id, generation: lease.generation, step: step, now: uptime()) else { return nil }
             return (c, lease.generation)
         }
-        guard let (c, generation) = turn else { return Reply(.busy, "not run: you do not have the phone. First: dibs acquire") }
+        guard let (c, generation) = turn else { return Reply(.busy, "not run: you do not have the phone. First: phonedibs acquire") }
         defer { changed.withLock { broker.end(c.id, generation: generation, step: step, now: uptime()) } }
         try kvm.use { kvm in
             if let text = r.text { try kvm.type(text) }

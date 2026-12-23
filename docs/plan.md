@@ -7,7 +7,7 @@ PhoneDibs gives your agents a phone of their own: one real Android phone that se
 - **Swift for everything.** macOS already contains video decoding, text recognition, the Keychain and a JavaScript engine. Bare test services used 1.5 MB in Rust, 2 MB in Swift and 8 MB in Python; Python with the libraries this job needs used 53 MB before doing any work.
 - **A small service, separate from the app.** The CLI works without the app. The service starts on demand and quits when idle.
 - **Heavy work in short-lived processes.** Video is decoded only while somebody looks at it.
-- **Scripts instead of single calls.** In 4,100 logged commands a phone action took 0.4 s, and the pause between two agent calls 4.6 s (medians). `dibs run` will run a whole JavaScript flow in one call.
+- **Scripts instead of single calls.** In 4,100 logged commands a phone action took 0.4 s, and the pause between two agent calls 4.6 s (medians). `phonedibs run` will run a whole JavaScript flow in one call.
 - **Android first.** iPhones, accounts, cloud and several phones at once are not part of version 1.
 
 ## Milestones
@@ -25,7 +25,7 @@ PhoneDibs gives your agents a phone of their own: one real Android phone that se
 
 Not confirmed yet: the pause on touch has only been tested with made-up sensor lines, not with a real finger.
 
-Known gap for M1: if a shell kills `dibs exec` with SIGKILL, the wrapped command keeps running without the phone being reserved.
+Known gap for M1: if a shell kills `phonedibs exec` with SIGKILL, the wrapped command keeps running without the phone being reserved.
 
 ## Compatibility goal for version 1
 
@@ -35,7 +35,7 @@ Known gap for M1: if a shell kills `dibs exec` with SIGKILL, the wrapped command
 | KVM | GL.iNet Comet | PiKVM V3/V4 until an owner has confirmed it |
 | macOS | 15 and later, Apple silicon | Intel |
 
-A KVM needs a phone with video output over USB-C. With one, the picture always comes over HDMI (0.8 s for a picture instead of 1.3 s in our tests); `dibs shot --sharp` still asks the phone itself. Without a KVM the picture comes from [scrcpy](https://github.com/Genymobile/scrcpy).
+A KVM needs a phone with video output over USB-C. With one, the picture always comes over HDMI (0.8 s for a picture instead of 1.3 s in our tests); `phonedibs shot --sharp` still asks the phone itself. Without a KVM the picture comes from [scrcpy](https://github.com/Genymobile/scrcpy).
 
 ## Security
 

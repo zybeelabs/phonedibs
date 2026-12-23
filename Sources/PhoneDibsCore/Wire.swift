@@ -98,7 +98,7 @@ public struct Status: Codable, Sendable {
         for (i, w) in queue.enumerated() {
             line += "\n  \(i + 1).    \(w.id) \(w.label), waiting \(duration(w.waitingFor))\(w.connected ? "" : " (away)")"
         }
-        for a in asks { line += "\n  key   \(a.client) \(a.label) wants to sign in with \(a.entry) in \(a.place); a person answers with: dibs vault allow \(a.id)" }
+        for a in asks { line += "\n  key   \(a.client) \(a.label) wants to sign in with \(a.entry) in \(a.place); a person answers with: phonedibs vault allow \(a.id)" }
         return line
     }
 }

@@ -27,7 +27,7 @@ public func isAlive(_ c: Client) -> Bool {
 public func uptime() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
 
 private let agents = ["claude", "codex", "gemini", "opencode", "cursor", "grok", "aider", "goose"]
-private let wrappers: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "env", "timeout", "xargs", "make", "dibs", "login"]
+private let wrappers: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "env", "timeout", "xargs", "make", "phonedibs", "login"]
 
 /// The agent process this call comes from. `--as` tells its subagents apart; nothing is ever guessed or merged.
 public func caller(as name: String?, claudePID: Int32?) -> Client {

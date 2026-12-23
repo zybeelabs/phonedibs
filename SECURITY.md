@@ -7,7 +7,7 @@ Please write to [hello@zybee.ai](mailto:hello@zybee.ai) and do not open a public
 ## What PhoneDibs does with your data
 
 - No account, no telemetry, no cloud. PhoneDibs talks to the adb server on your Mac and, through it, to your phone.
-- The live picture is decoded only while the panel is open and is not stored. `dibs shot` writes a file that only your user can read.
+- The live picture is decoded only while the panel is open and is not stored. `phonedibs shot` writes a file that only your user can read.
 - `~/.phonedibs` holds the queue state and a log. Only your user can open it.
 - While the picture is shown, a pinned and verified copy of the scrcpy server runs on the phone. It is removed afterwards.
 
@@ -24,7 +24,7 @@ Please write to [hello@zybee.ai](mailto:hello@zybee.ai) and do not open a public
 ## KVM
 
 - **One device, one certificate.** You confirm the fingerprint of the KVM's certificate once. After that PhoneDibs compares it on every connection, before the first byte is sent. A device with another certificate gets nothing, not even a request, and redirects are not followed. `scripts/kvm-check.sh` tries this with imitations.
-- **The password** is in the Keychain and is used by the service only. No command returns it, and `dibs fill` cannot reach it.
+- **The password** is in the Keychain and is used by the service only. No command returns it, and `phonedibs fill` cannot reach it.
 - **Searching** looks at the Mac's own networks (/24) for devices that answer on port 443, and only when you ask for it or when a known KVM has a new address.
 - **Whoever controls the KVM controls the phone.** Give the KVM a strong password of its own and do not expose it to the internet.
 - **Questions of the phone stay yours.** If Android asks whether to allow debugging on a new network, PhoneDibs stops and tells you.

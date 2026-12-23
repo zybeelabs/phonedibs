@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks files, the whole history and the built app for secrets and private values. Runs before every push.
 cd "$(dirname "$0")/.." || exit 1
-list=${DIBS_DENYLIST:-$HOME/.config/phonedibs/denylist}
+list=${PHONEDIBS_DENYLIST:-$HOME/.config/phonedibs/denylist}
 bad=0
 ok() { echo "ok    $1"; }
 no() { echo "FAIL  $1"; bad=1; }
@@ -27,7 +27,7 @@ fi
 
 app=.build/PhoneDibs.app/Contents
 if [ -d "$app" ]; then
-  text=$(strings -a "$app"/MacOS/* "$app/Info.plist")
+  text=$(strings -a "$app"/MacOS/* "$app"/Helpers/* "$app/Info.plist")
   if ! grep -q scrcpy <<<"$text"; then no "the check cannot read the programs"
   elif grep -qiF -f "$list" <<<"$text"; then no "private values in the built app"
   else ok "built app"; fi

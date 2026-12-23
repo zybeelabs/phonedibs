@@ -1,5 +1,5 @@
 import Testing
-@testable import DibsCore
+@testable import PhoneDibsCore
 
 private func client(_ id: String, pid: Int32 = 1) -> Client { Client(id: id, pid: pid) }
 private func everyone(_: Client) -> Bool { true }

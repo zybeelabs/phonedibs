@@ -1,5 +1,5 @@
 import AppKit
-import DibsCore
+import PhoneDibsCore
 import PhoneLink
 import SwiftUI
 

@@ -1,20 +1,20 @@
 import CoreGraphics
-import DibsCore
+import PhoneDibsCore
 import Foundation
 import PhoneLink
 
 let kvmUsage = """
-dibs kvm: sees and wakes the phone when adb is gone (GL.iNet Comet, PiKVM)
+phonedibs kvm: sees and wakes the phone when adb is gone (GL.iNet Comet, PiKVM)
 
-  dibs kvm                     is it there?
-  dibs kvm find                look for one on this network
-  dibs kvm add [HOST] [--user admin] [--from KEYCHAIN-ENTRY]   only for a person, with Touch ID
-  dibs kvm remove
-  dibs kvm shot FILE.png       picture over HDMI
-  dibs kvm read                text on that picture
-  dibs kvm press KEY ...       for example Enter, Escape, MetaLeft+KeyI
-  dibs kvm type TEXT
-  dibs kvm heal                switch Wireless debugging back on and reconnect adb (Samsung, English)
+  phonedibs kvm                     is it there?
+  phonedibs kvm find                look for one on this network
+  phonedibs kvm add [HOST] [--user admin] [--from KEYCHAIN-ENTRY]   only for a person, with Touch ID
+  phonedibs kvm remove
+  phonedibs kvm shot FILE.png       picture over HDMI
+  phonedibs kvm read                text on that picture
+  phonedibs kvm press KEY ...       for example Enter, Escape, MetaLeft+KeyI
+  phonedibs kvm type TEXT
+  phonedibs kvm heal                switch Wireless debugging back on and reconnect adb (Samsung, English)
 """
 
 /// The screen over HDMI if there is a KVM, because that is quicker and costs the phone nothing; otherwise through adb.
@@ -161,7 +161,7 @@ private func heal(wait: Double) {
         if has(lines, "Allow wireless debugging") {
             throw PhoneError("the phone asks whether to allow wireless debugging on this network. A person has to answer that on the phone itself")
         }
-        guard debugging(lines) == true else { throw PhoneError("could not switch Wireless debugging on; look with: dibs kvm shot FILE.png") }
+        guard debugging(lines) == true else { throw PhoneError("could not switch Wireless debugging on; look with: phonedibs kvm shot FILE.png") }
         if let shown = lines.lazy.compactMap({ $0.text.firstMatch(of: /\d{1,3}(\.\d{1,3}){3}:\d{4,5}/) }).first { try? Adb.join(String(shown.output.0)) }
         for _ in 0..<40 {
             if let phone = try? Adb.phones().first {

@@ -4,13 +4,13 @@ import PackageDescription
 let package = Package(
     name: "phonedibs",
     platforms: [.macOS(.v15)],
-    products: [.executable(name: "dibs", targets: ["dibs"])],
+    products: [.executable(name: "phonedibs", targets: ["phonedibs"])],
     targets: [
-        .target(name: "DibsCore"),
+        .target(name: "PhoneDibsCore"),
         .target(name: "PhoneLink"),
-        .executableTarget(name: "dibs", dependencies: ["DibsCore", "PhoneLink"]),
-        .executableTarget(name: "PhoneDibsApp", dependencies: ["DibsCore", "PhoneLink"]),
+        .executableTarget(name: "phonedibs", dependencies: ["PhoneDibsCore", "PhoneLink"]),
+        .executableTarget(name: "PhoneDibsApp", dependencies: ["PhoneDibsCore", "PhoneLink"]),
         .executableTarget(name: "kvmprobe", dependencies: ["PhoneLink"], path: "Tests/kvmprobe"),
-        .testTarget(name: "DibsCoreTests", dependencies: ["DibsCore", "PhoneLink"]),
+        .testTarget(name: "PhoneDibsCoreTests", dependencies: ["PhoneDibsCore", "PhoneLink"]),
     ]
 )

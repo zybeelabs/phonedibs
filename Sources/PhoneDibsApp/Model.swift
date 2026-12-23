@@ -1,5 +1,5 @@
 import AVFoundation
-import DibsCore
+import PhoneDibsCore
 import Observation
 import PhoneLink
 
@@ -30,7 +30,7 @@ import PhoneLink
     @ObservationIgnored private(set) var frames = 0
 
     @ObservationIgnored private let paths = Paths.standard
-    @ObservationIgnored private let tool = Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "dibs").path
+    @ObservationIgnored private let tool = Bundle.main.bundleURL.appending(path: "Contents/Helpers/phonedibs").path
     @ObservationIgnored private var mirror: Mirror?
     @ObservationIgnored private var hdmi: Line?
     @ObservationIgnored private var viewing = 0
@@ -192,7 +192,7 @@ import PhoneLink
                 r.arguments = ["release", "--as", "robin-doctor"]
                 r.standardOutput = FileHandle.nullDevice
                 try? r.run()
-                return text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "dibs: ", with: "")
+                return text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "phonedibs: ", with: "")
             }.value
             healing = false
         }

@@ -1,4 +1,4 @@
-import DibsCore
+import PhoneDibsCore
 import Foundation
 import LocalAuthentication
 import PhoneLink
@@ -11,7 +11,7 @@ struct KVMRecord: Codable {
 /// Entries in the login keychain. Only the program that saved them reads them without asking the user.
 /// User name and allowed places are inside the secret, so nobody can widen them from outside.
 enum Keychain {
-    #if DIBS_TEST
+    #if PHONEDIBS_TEST
     static let prefix = "phonedibs-test."
     #else
     static let prefix = "phonedibs."
@@ -80,8 +80,8 @@ enum Presence {
     private static let one = NSLock()
 
     static func confirm(_ reason: String) throws {
-        #if DIBS_TEST
-        guard ProcessInfo.processInfo.environment["DIBS_TEST_PRESENCE"] == "yes" else { throw PhoneError("not confirmed") }
+        #if PHONEDIBS_TEST
+        guard ProcessInfo.processInfo.environment["PHONEDIBS_TEST_PRESENCE"] == "yes" else { throw PhoneError("not confirmed") }
         #else
         guard one.try() else { throw PhoneError("another question is already open") }
         defer { one.unlock() }
