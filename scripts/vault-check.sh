@@ -2,8 +2,8 @@
 # Checks the vault on a real phone with invented logins and a local page that tries to cheat. Uses a special build
 # (PHONEDIBS_TEST) that answers Touch ID by itself and keeps its Keychain entries apart from real ones.
 cd "$(dirname "$0")/.." || exit 1
-swift build -Xswiftc -DDIBS_TEST --product phonedibs --scratch-path .build/test >/dev/null || exit 1
-phonedibs=$(swift build -Xswiftc -DDIBS_TEST --scratch-path .build/test --show-bin-path)/phonedibs
+swift build -Xswiftc -DPHONEDIBS_TEST --product phonedibs --scratch-path .build/test >/dev/null || exit 1
+phonedibs=$(swift build -Xswiftc -DPHONEDIBS_TEST --scratch-path .build/test --show-bin-path)/phonedibs
 phone=$(adb devices | awk 'NR>1&&$2=="device"{print $1; exit}'); [ -n "$phone" ] || { echo "no phone"; exit 1; }
 work=$(mktemp -d); cd "$work" || exit 1
 export PHONEDIBS_HOME=h PHONEDIBS_TOUCH=0 PHONEDIBS_TEST_PRESENCE=yes
