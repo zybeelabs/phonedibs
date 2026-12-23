@@ -6,6 +6,7 @@ public struct Settings: Codable, Sendable {
     /// Pixels of the upright phone, to cut it out of a KVM's picture and to tap at the right place.
     public var phoneWidth, phoneHeight: Int?
     public var phoneAspect: Double { Double(phoneWidth ?? 1080) / Double(max(phoneHeight ?? 2340, 1)) }
+    public var setupDone: Bool?
     /// Where the KVM was seen last. Only a hint: its certificate decides.
     public var kvmHost: String?
 

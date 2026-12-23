@@ -8,7 +8,7 @@ do {
     switch a[1] {
     case "look": print(try KVM.look(a[2]))
     case "is": print(KVM.isKVM(a[2]))
-    case "find": print(Neighbours.https().filter { KVM.isKVM($0) }.joined(separator: " "))
+    case "find": print(try Neighbours.https().filter { KVM.isKVM($0) }.joined(separator: " "))
     case "login":
         let kvm = try KVM(host: a[2], fingerprint: a[3])
         try kvm.login(user: "admin", password: readLine() ?? "")

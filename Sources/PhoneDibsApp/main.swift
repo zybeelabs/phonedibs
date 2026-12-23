@@ -22,7 +22,7 @@ import SwiftUI
         model.watch()
         if CommandLine.arguments.contains("--selftest") { return selftest() }
         model.warmUp()
-        if model.name == nil { showMoveIn() }
+        if Settings.load().setupDone != true { showMoveIn() }
     }
 
     private func showStatus() {
@@ -63,7 +63,8 @@ import SwiftUI
     }
 
     private func showMoveIn() {
-        show(&moveIn, "PhoneDibs", NSHostingController(rootView: MoveIn(model: model, done: { [weak self] in self?.moveIn?.close() })))
+        moveIn = nil
+        show(&moveIn, "Set up PhoneDibs", NSHostingController(rootView: Setup(model: model, openLogins: { [weak self] in self?.showLogins() }, done: { [weak self] in self?.moveIn?.close() })))
     }
 
     /// Without a menu, copy and paste do not work in text fields.
@@ -119,7 +120,14 @@ import SwiftUI
                 try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
             }
             draw(Logins(model: self.model, names: ["google", "shop"]), "logins")
-            draw(MoveIn(model: self.model, findings: [Finding(good: true, text: "One account, its own"), Finding(good: false, text: "There is a SIM card. Agents could call, text and read your codes")]), "movein")
+            let findings = [Finding(good: true, text: "One account, its own"), Finding(good: false, text: "There is a SIM card. Agents could call, text and read your codes")]
+            for (name, step, kvm) in [("1-phone", Setup.Step.phone, KVMSetup.Stage.ask), ("2-ask", .kvm, .ask), ("3-blocked", .kvm, .blocked), ("4-found", .kvm, .found), ("5-connected", .kvm, .connected), ("6-security", .security, .connected), ("7-agents", .agents, .connected)] {
+                let k = KVMSetup(model: self.model)
+                k.stage = kvm
+                k.host = "192.0.2.20"
+                k.mark = "3f9a01c27be45d18" + String(repeating: "0", count: 48)
+                draw(Setup(model: self.model, kvm: k, step: step, findings: findings), "setup-\(name)")
+            }
             self.popover.close()
         }
         at(10) { NSApp.terminate(nil) }

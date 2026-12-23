@@ -56,7 +56,8 @@ func kvmCommand(_ words: [String], wait: Double) {
         switch words.popFirst() ?? "state" {
         case "state": answer(ask(Request(.kvmState)))
         case "find":
-            let found = ask(Request(.kvmFind)).message ?? ""
+            let reply = ask(Request(.kvmFind)), found = reply.message ?? ""
+            if reply.event != .ok { fail(found, 1) }
             print(found.isEmpty ? "no KVM found on this network" : found)
         case "add": try addKVM(words)
         case "remove": answer(ask(Request(.kvmRemove)))
@@ -85,7 +86,9 @@ private func addKVM(_ words: ArraySlice<String>) throws {
     }
     if host.isEmpty {
         print("looking for a KVM on this network ...")
-        let found = (ask(Request(.kvmFind)).message ?? "").split(separator: "\n").map(String.init)
+        let reply = ask(Request(.kvmFind))
+        if reply.event != .ok { fail(reply.message ?? "the search failed", 1) }
+        let found = (reply.message ?? "").split(separator: "\n").map(String.init)
         guard found.count == 1 else { fail(found.isEmpty ? "found none; name its address" : "found several, name one: \(found.joined(separator: " "))", 1) }
         host = found[0]
     }

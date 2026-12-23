@@ -28,7 +28,7 @@ struct Panel: View {
                 people(late: time.date.timeIntervalSince(model.statusAt))
             }
             HStack(spacing: 14) {
-                Button(model.title, action: openMoveIn).buttonStyle(.plain).foregroundStyle(.secondary).lineLimit(1).help("Name and check this phone")
+                Button(model.title, action: openMoveIn).buttonStyle(.plain).foregroundStyle(.secondary).lineLimit(1).help("Set up")
                 Spacer()
                 Button { model.send(taken ? .handback : .takeover) } label: {
                     Label(taken ? "Resume agents" : "Pause agents", systemImage: taken ? "play.fill" : "pause.fill")

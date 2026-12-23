@@ -31,12 +31,12 @@ Two agents on one phone install over each other's app and tap into each other's 
 - **Claude Code:** `/plugin install phonedibs --marketplace zybeelabs/phonedibs` (works once this repository is public)
 - **Codex and others:** `dibs skill` prints the instructions, for example for your `AGENTS.md`.
 
-## Build
+## Install
 
-Needs macOS 15 or later and Xcode.
+No release yet, so you build it yourself. The app then asks for everything it needs: the phone, a Comet or PiKVM if you have one, and a short security check. Needs macOS 15 or later and Xcode.
 
 ```sh
-swift build -c release && .build/release/dibs help
+scripts/install.sh          # builds, puts the app into /Applications and links `dibs`
 swift test                  # queue logic
 scripts/e2e.sh              # real processes, no phone needed
 ```

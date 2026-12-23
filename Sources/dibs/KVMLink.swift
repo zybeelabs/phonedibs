@@ -49,7 +49,7 @@ final class KVMLink: @unchecked Sendable {
         let host = Settings.load().kvmHost ?? record.host
         do { return try login(host) } catch let problem {
             // Another network, another address: the certificate tells which device it is.
-            guard (try? KVM.look(host)) != record.fingerprint, let moved = Neighbours.https().first(where: { (try? KVM.look($0)) == record.fingerprint }) else { throw problem }
+            guard (try? KVM.look(host)) != record.fingerprint, let moved = (try? Neighbours.https())?.first(where: { (try? KVM.look($0)) == record.fingerprint }) else { throw problem }
             let kvm = try login(moved)
             Settings.change { $0.kvmHost = moved }
             return kvm
@@ -62,7 +62,9 @@ extension Service {
     func kvmDesk(_ r: Request, _ line: Line) throws -> Reply {
         switch r.op {
         case .kvmFind:
-            return Reply(.ok, Neighbours.https().filter(KVM.isKVM).joined(separator: "\n"))
+            do { return Reply(.ok, try Neighbours.https().filter(KVM.isKVM).joined(separator: "\n")) } catch is Neighbours.Blocked {
+                return Reply(.error, "macOS does not let PhoneDibs into the local network yet. Allow it in System Settings > Privacy & Security > Local Network")
+            }
         case .kvmLook:
             return Reply(.ok, try KVM.look(r.name ?? ""))
         case .kvmAdd:
