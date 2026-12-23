@@ -28,8 +28,9 @@ public struct Paths: Sendable {
     public func open(service: String) -> Line? {
         if let line = dial() { return line }
         mkdir(home, 0o700)
-        guard spawnProcess([service, "serve"], flags: POSIX_SPAWN_SETSID, log: log) != nil else { return nil }
-        for _ in 0..<150 {
+        for i in 0..<200 {
+            // Again after a second: an old service that is just ending still blocks the first attempt.
+            if i % 50 == 0, spawnProcess([service, "serve"], flags: POSIX_SPAWN_SETSID, log: log) == nil { return nil }
             usleep(20000)
             if let line = dial() { return line }
         }
