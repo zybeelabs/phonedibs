@@ -13,7 +13,7 @@ One JSON object per line over the Unix socket `~/.phonedibs/s`. Only the same us
 | `acquire` | Waits up to `wait` seconds for the phone and keeps it between commands |
 | `run` | Like `acquire`, then holds the phone for as long as the connection is open |
 | `release` | Gives the phone or the place in the queue back |
-| `takeover`, `handback` | The human takes the phone; every step pauses and every timer stands still |
+| `takeover`, `handback` | Pauses and resumes the agents; every step stops and every timer stands still |
 | `evict` | Takes the phone from its holder |
 | `fill` | Types a stored login into the focused field; needs the phone and a permission |
 | `vaultList`, `vaultAdd`, `vaultRemove` | Names of the logins; saving and deleting ask for Touch ID |
@@ -29,7 +29,7 @@ Replies carry an `event`: `ok`, `granted`, `busy`, `paused`, `resumed`, `revoked
 | Holder idle, nobody waiting | 10 min |
 | Holder busy, others waiting | 20 min after the first of them arrived |
 | One step | 10 min |
-| Pause after a touch on the phone | 30 s after the last one |
+| Pause after a touch on the phone | 10 s after the last one |
 | Place in the queue without a connected client | 3 min |
 
 `status` lists open questions in `asks`. No reply ever contains a password or user name.

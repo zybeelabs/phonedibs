@@ -11,7 +11,7 @@ public struct Timeouts: Codable, Sendable {
     /// The phone is free, but the first in the queue is not connected right now.
     public var turn = 45.0
     /// Agents go on this long after the last touch.
-    public var afterTouch = 30.0
+    public var afterTouch = 10.0
     public init() {}
 }
 
@@ -55,7 +55,7 @@ public struct Broker: Sendable {
     public private(set) var lease: Lease?
     public private(set) var queue: [Ticket] = []
     public private(set) var generation: UInt64
-    /// Set while the human has the phone; every timer stands still.
+    /// Set while the agents are paused; every timer stands still.
     public private(set) var takenOverAt: Double?
     /// Set when a touch started the pause: agents go on by themselves after this moment.
     public private(set) var resumeAt: Double?

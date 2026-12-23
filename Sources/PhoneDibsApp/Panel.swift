@@ -22,7 +22,7 @@ struct Panel: View {
                     Label(taken ? "Resume agents" : "Pause agents", systemImage: taken ? "play.fill" : "pause.fill")
                 }
                 .buttonStyle(.plain).foregroundStyle(taken ? .orange : .secondary)
-                .help(taken ? "Agents go on where they stopped" : "Use the phone yourself; agents wait until you resume them")
+                .help(taken ? "Agents go on where they stopped" : "Agents stop where they are until you resume them")
                 Button(action: openLogins) { Image(systemName: "key") }.buttonStyle(.plain).foregroundStyle(.secondary).help("Logins for agents")
                 Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
@@ -61,7 +61,7 @@ struct Panel: View {
         }
     }
 
-    private var taken: Bool { model.status.takenOver }
+    private var taken: Bool { model.status.paused }
 
     private var screen: some View {
         ZStack {
@@ -88,8 +88,8 @@ struct Panel: View {
 
     @ViewBuilder private func people(late: Double) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let left = model.status.resumesIn {
-                Label("You are using the phone. Agents go on in \(duration(left - late)).", systemImage: "hand.tap.fill").foregroundStyle(.orange)
+            if let left = model.status.handsOn {
+                Text("Hands on. Back to work in \(duration(left - late)).").foregroundStyle(.secondary)
             }
             if let h = model.status.holder {
                 HStack {
@@ -101,8 +101,8 @@ struct Panel: View {
                     Button { model.send(.evict) } label: { Image(systemName: "xmark.circle") }
                         .buttonStyle(.plain).help("Take the phone away from this agent")
                 }
-            } else if model.status.resumesIn == nil {
-                Text(taken ? "Agents are paused. The phone is yours." : "Free. No agent is using the phone.").foregroundStyle(.secondary)
+            } else {
+                Text(taken ? "Agents are paused." : "Nobody is on it.").foregroundStyle(.secondary)
             }
             ForEach(Array(model.status.queue.enumerated()), id: \.element.id) { i, w in
                 HStack {

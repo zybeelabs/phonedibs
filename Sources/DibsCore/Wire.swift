@@ -64,6 +64,9 @@ public struct Status: Codable, Sendable {
     public var takenOver: Bool
     /// Only when a touch started the pause.
     public var resumesIn: Double?
+    /// A hand on the phone matters only to agents that are at work.
+    public var handsOn: Double? { holder == nil && queue.isEmpty ? nil : resumesIn }
+    public var paused: Bool { takenOver && resumesIn == nil }
     public var holder: Holder?
     public var queue: [Waiter]
     /// Agents that want to use a login and wait for a person.
@@ -82,7 +85,7 @@ public struct Status: Codable, Sendable {
     }
 
     public var text: String {
-        var line = takenOver ? resumesIn.map { "you are using it; agents go on in \(duration($0))" } ?? "agents are paused" : holder == nil ? "free" : "in use"
+        var line = paused ? "agents are paused" : handsOn.map { "hands on, back to work in \(duration($0))" } ?? (holder == nil ? "free" : "at work")
         if let h = holder {
             line += "\n  now   \(h.id) \(h.label), \(duration(h.heldFor))"
             line += h.steps.isEmpty ? ", idle \(duration(h.idleFor))" : ", running \(h.steps.joined(separator: " + "))"

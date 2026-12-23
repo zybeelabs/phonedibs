@@ -23,8 +23,8 @@ import SwiftUI
 
     private func showStatus() {
         let s = model.status
-        let (symbol, text) = !s.asks.isEmpty ? ("key.fill", "PhoneDibs: an agent asks for a login") : s.takenOver ? ("pause.circle.fill", "PhoneDibs: agents are paused")
-            : s.holder != nil ? ("iphone.radiowaves.left.and.right", "PhoneDibs: an agent is using the phone") : ("iphone", "PhoneDibs: free")
+        let (symbol, text) = !s.asks.isEmpty ? ("key.fill", "PhoneDibs: an agent asks for a login") : s.paused ? ("pause.circle.fill", "PhoneDibs: agents are paused")
+            : s.holder != nil ? ("iphone.radiowaves.left.and.right", "PhoneDibs: an agent is at work") : ("iphone", "PhoneDibs: free")
         item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: text)
         item.button?.title = s.queue.isEmpty ? "" : " \(s.queue.count)"
         item.button?.toolTip = text

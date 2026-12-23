@@ -1,6 +1,6 @@
 # Plan
 
-PhoneDibs lets several coding agents share one real Android phone while you watch it from the menu bar and take it back at any time.
+PhoneDibs gives your agents a phone of their own: one real Android phone that several coding agents share, while you look over their shoulder from the menu bar. Why: [the manifesto](../MANIFESTO.md).
 
 ## Decisions
 

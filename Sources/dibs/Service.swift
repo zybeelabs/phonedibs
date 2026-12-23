@@ -183,7 +183,7 @@ final class Service: @unchecked Sendable {
 
     private func explain(_ c: Client) -> String {
         let place = broker.place(of: c.id).map { "place \($0) of \(broker.queue.count)" } ?? "waiting"
-        let who = broker.takenOverAt != nil ? "a person has the phone" : broker.lease.map { "\($0.client.id) \($0.client.label) has it" } ?? "free"
+        let who = broker.takenOverAt != nil ? "paused for a moment" : broker.lease.map { "\($0.client.id) \($0.client.label) has it" } ?? "free"
         return "not run: \(place), \(who). Your place is kept for \(duration(broker.timeouts.place)). Wait with: dibs acquire --wait 540"
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 import PhoneLink
 
 let usage = """
-dibs: one phone, many agents, one queue
+dibs: a phone for your agents
 
   dibs status [--json]          who has the phone, who waits
   dibs exec [--] COMMAND ...    wait for the phone, run COMMAND, keep others out meanwhile
@@ -201,7 +201,7 @@ case "shot":
         print(file)
     } catch { fail(error.localizedDescription, 1) }
 case "release": _ = ask(Request(.release, client: me)); print("released")
-case "pause": _ = ask(Request(.takeover)); print("agents are paused, the phone is yours; go on with: dibs resume")
+case "pause": _ = ask(Request(.takeover)); print("agents are paused; go on with: dibs resume")
 case "resume": _ = ask(Request(.handback)); print("agents go on")
 case "kick": _ = ask(Request(.evict)); print("done")
 case "serve":

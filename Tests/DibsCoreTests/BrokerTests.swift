@@ -133,12 +133,19 @@ private func held(by id: String, at now: Double = 0) -> Broker {
     let g = b.lease!.generation
     b.touched(now: 10)
     do { let r = b.begin("a", generation: g, step: "tap", now: 11); #expect(!r) }
-    b.touched(now: 30)
-    b.expire(now: 59, alive: everyone)
+    b.touched(now: 15)
+    b.expire(now: 24, alive: everyone)
     #expect(b.takenOverAt == 10)
-    b.expire(now: 60, alive: everyone)
+    #expect(Status(b, now: 24).handsOn == 1 && !Status(b, now: 24).paused)
+    b.expire(now: 25, alive: everyone)
     #expect(b.takenOverAt == nil)
     do { let r = b.begin("a", generation: g, step: "tap", now: 61); #expect(r) }
+}
+
+@Test func touchingAnIdlePhoneIsNoNews() {
+    var b = Broker()
+    b.touched(now: 1)
+    #expect(Status(b, now: 2).text == "free")
 }
 
 @Test func deliberatePauseNeverEndsByItself() {
