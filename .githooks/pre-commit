@@ -1,0 +1,24 @@
+#!/bin/sh
+# Blocks commits that contain secrets or private values. Enable with: git config core.hooksPath .githooks
+set -eu
+denylist="${DIBS_DENYLIST:-$HOME/.config/phonedibs/denylist}"
+added=$(git diff --cached --no-color --unified=0 --diff-filter=ACMR | grep '^+' || true)
+names=$(git diff --cached --name-only --diff-filter=ACMR)
+
+if [ -s "$denylist" ]; then
+  if printf '%s\n%s\n' "$added" "$names" | grep -qiF -f "$denylist"; then
+    echo "pre-commit: the change contains a value from your private denylist; commit blocked" >&2
+    exit 1
+  fi
+else
+  echo "pre-commit: no denylist at $denylist; private values are not checked" >&2
+fi
+if printf '%s\n' "$added" | grep -qE -e '-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36}|sk-ant-[A-Za-z0-9_-]{20}|AKIA[0-9A-Z]{16}'; then
+  echo "pre-commit: the change looks like it contains a key or token; commit blocked" >&2
+  exit 1
+fi
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner
+else
+  echo "pre-commit: gitleaks is not installed; only the basic checks ran" >&2
+fi

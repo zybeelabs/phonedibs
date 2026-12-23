@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+*.xcodeproj
+.DS_Store
+private/
+.env*
+*.p12
+*.p8
+*.mobileprovision

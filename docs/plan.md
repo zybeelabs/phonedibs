@@ -1,0 +1,42 @@
+# Plan
+
+PhoneDibs lets several coding agents share one real Android phone while you watch it from the menu bar and take it back at any time.
+
+## Decisions
+
+- **Swift for everything.** macOS already contains video decoding, text recognition, the Keychain and a JavaScript engine. Bare test services used 1.5 MB in Rust, 2 MB in Swift and 8 MB in Python; Python with the libraries this job needs used 53 MB before doing any work.
+- **A small service, separate from the app.** The CLI works without the app. The service starts on demand and quits when idle.
+- **Heavy work in short-lived processes.** Video is decoded only while somebody looks at it.
+- **Scripts instead of single calls.** In 4,100 logged commands a phone action took 0.4 s, and the pause between two agent calls 4.6 s (medians). `dibs run` will run a whole JavaScript flow in one call.
+- **Android first.** iPhones, accounts, cloud and several phones at once are not part of version 1.
+
+## Milestones
+
+| | Contents | Done when |
+|---|---|---|
+| **M0** ✅ | Queue, service, CLI, secret checks | Never two holders in 100 competing runs; service under 15 MB |
+| **M1** | Menu bar app with live picture, queue and "Mine!"; adb driver; Claude Code plugin | Two sessions and a subagent share a phone, and taking it back stops them within one step |
+| **M2** | `run`, `ui`, `tap`, `type`, `shot`, `read`, `web`, `install`, `log` | A week of daily use without the old tooling |
+| **M3** | KVM: GL.iNet Comet, PiKVM (experimental) | Picture and keyboard without adb; adb comes back after a reboot |
+| **M4** | Settings, pairing, onboarding, signed app, Homebrew | A newcomer gets from install to first tap in 10 minutes |
+| **M5** | Beta | Three outside users, two phones that are not Samsung, one PiKVM |
+| **M6** | Release | |
+
+Known gap for M1: if a shell kills `dibs exec` with SIGKILL, the wrapped command keeps running without the phone being reserved.
+
+## Compatibility goal for version 1
+
+| | Supported | Best effort |
+|---|---|---|
+| Android | 11 and later, USB and Wi-Fi | 8 to 10 over USB |
+| KVM | GL.iNet Comet | PiKVM V3/V4 until an owner has confirmed it |
+| macOS | 15 and later, Apple silicon | Intel |
+
+A KVM needs a phone with video output over USB-C. Without a KVM the picture comes from [scrcpy](https://github.com/Genymobile/scrcpy).
+
+## Security
+
+- KVM passwords live in the Keychain and never appear in a reply, a log or a command line.
+- A KVM's certificate is shown on first use and pinned. It is checked on the same connection before the password is sent.
+- Replay clips are off by default, stay on the Mac and are never uploaded. There is no telemetry.
+- Every commit is checked for secrets and against a private denylist outside the repository.

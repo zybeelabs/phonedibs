@@ -1,0 +1,160 @@
+import DibsCore
+import Foundation
+
+struct Paths {
+    let home: String
+    var socket: String { home + "/s" }
+    var lock: String { home + "/lock" }
+    var state: String { home + "/state.json" }
+    var log: String { home + "/log" }
+}
+
+private struct Saved: Codable {
+    var generation: UInt64
+    var holder: Client?
+}
+
+func address(_ path: String) -> sockaddr_un? {
+    var a = sockaddr_un()
+    a.sun_family = sa_family_t(AF_UNIX)
+    let bytes = Array(path.utf8)
+    guard bytes.count < MemoryLayout.size(ofValue: a.sun_path) else { return nil }
+    withUnsafeMutableBytes(of: &a.sun_path) { $0.copyBytes(from: bytes) }
+    return a
+}
+
+final class Service: @unchecked Sendable {
+    private let paths: Paths
+    private let changed = NSCondition()
+    private var broker: Broker
+    private var saved: Saved
+    private var connections = 0
+    private var lastSeen = uptime()
+    private var stopping = false
+
+    init(_ paths: Paths, timeouts: Timeouts) {
+        self.paths = paths
+        let old = (try? Data(contentsOf: URL(fileURLWithPath: paths.state))).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
+        saved = old ?? Saved(generation: 0, holder: nil)
+        let holder = saved.holder.flatMap { isAlive($0) ? $0 : nil }
+        broker = Broker(timeouts: timeouts, restoring: holder, generation: saved.generation, now: uptime())
+    }
+
+    /// Returns false when another service is already running; its socket stays untouched.
+    func run(idleExit: Double) -> Bool {
+        let lock = open(paths.lock, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else { return false }
+        unlink(paths.socket)
+        let server = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard var a = address(paths.socket) else { fatalError("socket path too long: \(paths.socket)") }
+        let size = socklen_t(MemoryLayout<sockaddr_un>.size)
+        let bound = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(server, $0, size) } }
+        guard bound == 0, chmod(paths.socket, 0o600) == 0, listen(server, 128) == 0 else { fatalError("cannot listen: \(errno)") }
+
+        Thread.detachNewThread { [self] in
+            while true {
+                let fd = accept(server, nil, nil)
+                guard fd >= 0 else { continue }
+                var uid: uid_t = 0, gid: gid_t = 0
+                guard getpeereid(fd, &uid, &gid) == 0, uid == getuid() else { close(fd); continue }
+                _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
+                Thread.detachNewThread { autoreleasepool { self.serve(fd) } }
+            }
+        }
+        changed.lock()
+        while !stopping {
+            update()
+            if connections > 0 || broker.lease != nil || !broker.queue.isEmpty || broker.takenOverAt != nil { lastSeen = uptime() }
+            if uptime() - lastSeen > idleExit { break }
+            changed.wait(until: Date() + 1)
+        }
+        unlink(paths.socket)
+        changed.unlock()
+        return true
+    }
+
+    /// Call with the lock held.
+    private func update() {
+        broker.expire(now: uptime(), alive: isAlive)
+        guard saved.generation != broker.generation || saved.holder != broker.lease?.client else { return }
+        saved = Saved(generation: broker.generation, holder: broker.lease?.client)
+        try? JSONEncoder().encode(saved).write(to: URL(fileURLWithPath: paths.state), options: .atomic)
+        changed.broadcast()
+    }
+
+    private func serve(_ fd: Int32) {
+        let line = Line(fd: fd)
+        defer { close(fd) }
+        guard let r = line.receive(Request.self) else { return }
+        guard r.v == 1 else { _ = line.send(Reply(.error, "unsupported protocol version \(r.v)")); return }
+        changed.lock()
+        connections += 1
+        lastSeen = uptime()
+        var reply = Reply(.ok)
+        switch r.op {
+        case .status: break
+        case .takeover: broker.takeOver(now: uptime())
+        case .handback: broker.handBack(now: uptime())
+        case .evict: broker.evict(why: "removed by the user")
+        case .stop: stopping = true
+        case .release: if let c = r.client { broker.release(c.id) }
+        case .acquire, .run:
+            if let c = r.client { reply = wait(for: c, r, line) } else { reply = Reply(.error, "client missing") }
+        }
+        update()
+        reply.status = Status(broker, now: uptime())
+        connections -= 1
+        changed.broadcast()
+        changed.unlock()
+        _ = line.send(reply)
+    }
+
+    /// Call with the lock held.
+    private func wait(for c: Client, _ r: Request, _ line: Line) -> Reply {
+        let deadline = uptime() + min(max(r.wait ?? 90, 0), 3600)
+        let step = r.step ?? "run"
+        broker.connect(c, now: uptime())
+        defer { broker.disconnect(c.id, now: uptime()) }
+        while true {
+            update()
+            if line.peerGone { return Reply(.busy) }
+            if let lease = broker.claim(c.id, now: uptime()) {
+                update()
+                if r.op == .acquire, broker.takenOverAt == nil { return Reply(.granted, broker.takeLossReason(c.id)) }
+                if r.op == .run, broker.begin(c.id, generation: lease.generation, step: step, now: uptime()) {
+                    return hold(c, lease.generation, step, line)
+                }
+            }
+            let left = deadline - uptime()
+            if left <= 0 { return Reply(.busy, explain(c)) }
+            changed.wait(until: Date() + min(left, 0.5))
+        }
+    }
+
+    /// Call with the lock held. The connection is the step: it ends when the client hangs up.
+    private func hold(_ c: Client, _ generation: UInt64, _ step: String, _ line: Line) -> Reply {
+        _ = line.send(Reply(.granted, broker.takeLossReason(c.id)))
+        var paused = false
+        while true {
+            update()
+            if broker.lease?.generation != generation {
+                return Reply(.revoked, broker.takeLossReason(c.id) ?? "released")
+            }
+            if line.peerGone {
+                broker.end(c.id, generation: generation, step: step, now: uptime())
+                return Reply(.ok)
+            }
+            if paused != (broker.takenOverAt != nil) {
+                paused.toggle()
+                _ = line.send(Reply(paused ? .paused : .resumed))
+            }
+            changed.wait(until: Date() + 0.1)
+        }
+    }
+
+    private func explain(_ c: Client) -> String {
+        let place = broker.place(of: c.id).map { "place \($0) of \(broker.queue.count)" } ?? "waiting"
+        let who = broker.takenOverAt != nil ? "a person has the phone" : broker.lease.map { "\($0.client.id) \($0.client.label) has it" } ?? "free"
+        return "not run: \(place), \(who). Your place is kept for \(duration(broker.timeouts.place)). Wait with: dibs acquire --wait 540"
+    }
+}

@@ -1,0 +1,37 @@
+# PhoneDibs
+
+**Your agents call dibs on your phone.** One real Android phone, many coding agents, one queue.
+
+> Early development. The queue, the service and `dibs exec` work today. The menu bar app, scripts and KVM support are being built; see [the plan](docs/plan.md).
+
+```sh
+dibs exec -- adb shell input tap 540 1200   # waits for its turn, keeps others out meanwhile
+dibs status                                 # who has the phone, who waits
+dibs mine                                   # you take the phone, agents pause
+dibs back                                   # they go on where they stopped
+```
+
+Two agents on one phone install over each other's app and tap into each other's screens. With `dibs`, the second one waits, keeps its place, and is told plainly that its command did not run.
+
+- **Works with any tool.** `dibs exec` wraps adb, Gradle, Maestro or whatever your agent uses.
+- **Nobody blocks the phone forever.** Dead processes, idle agents and stuck commands lose it by themselves.
+- **You come first.** `dibs mine` freezes the running command, and `dibs back` lets it go on.
+- **Small.** The service uses about 2 MB and quits when nobody needs it. (`scripts/e2e.sh memory` measures it.)
+
+## Build
+
+Needs macOS 15 or later and Xcode.
+
+```sh
+swift build -c release && .build/release/dibs help
+swift test                  # queue logic
+scripts/e2e.sh              # real processes, no phone needed
+```
+
+## Limits
+
+The queue is cooperative: an agent that calls `adb` without `dibs` is not stopped. It is not a security boundary between programs of the same user.
+
+## Licence
+
+MIT
