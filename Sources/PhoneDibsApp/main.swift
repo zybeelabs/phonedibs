@@ -11,6 +11,12 @@ import SwiftUI
     private var moveIn: NSWindow?
 
     func applicationDidFinishLaunching(_: Notification) {
+        // After an update the old version may still be running: the new one takes over.
+        let old = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0 != .current }
+        if !old.isEmpty, !CommandLine.arguments.contains("--selftest") {
+            old.forEach { $0.terminate() }
+            model.send(.stop)  // its service too; watching starts ours
+        }
         popover.behavior = .transient
         popover.delegate = self
         item.button?.target = self
