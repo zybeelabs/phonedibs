@@ -21,7 +21,7 @@ Two agents on one phone install over each other's app and tap into each other's 
 - **A phone of their own.** `dibs check` looks for things that do not belong there: a SIM card, contacts, more than one account. It counts and never reads names.
 - **Works with any tool.** `dibs exec` wraps adb, Gradle, Maestro or whatever your agent uses.
 - **Nobody blocks the phone forever.** Dead processes, idle agents and stuck commands lose it by themselves.
-- **You are welcome to drop by.** Watch live from the menu bar. Pick the phone up, and the agent waits until ten seconds after your last touch. `dibs pause` and `dibs resume` do it for longer.
+- **You are welcome to drop by.** Watch live from the menu bar, wherever the phone lies. `dibs pause` and `dibs resume` stop the agents for a while. (Experimental: they also wait a moment when somebody touches the phone.)
 - **Agents sign in without seeing your password.** `dibs fill shop` types a stored login into the field with the cursor. Each login works only on the sites and in the apps you named, and the first time you have to allow it.
 - **Small.** The service uses about 2 MB and quits when nobody needs it. (`scripts/e2e.sh memory` measures it.)
 

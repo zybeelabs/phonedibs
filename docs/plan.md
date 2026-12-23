@@ -23,6 +23,8 @@ PhoneDibs gives your agents a phone of their own: one real Android phone that se
 | **M5** | Beta | Three outside users, two phones that are not Samsung, one PiKVM |
 | **M6** | Release | |
 
+Not confirmed yet: the pause on touch has only been tested with made-up sensor lines, not with a real finger.
+
 Known gap for M1: if a shell kills `dibs exec` with SIGKILL, the wrapped command keeps running without the phone being reserved.
 
 ## Compatibility goal for version 1
