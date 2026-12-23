@@ -2,6 +2,10 @@
 # Blocks commits that contain secrets or private values. Enable with: git config core.hooksPath .githooks
 set -eu
 denylist="${DIBS_DENYLIST:-$HOME/.config/phonedibs/denylist}"
+case "$(git var GIT_AUTHOR_IDENT)" in
+  *@users.noreply.github.com*" +0000") ;;
+  *) echo "pre-commit: use a GitHub noreply address and hide the time zone: TZ=UTC git commit" >&2; exit 1 ;;
+esac
 added=$(git diff --cached --no-color --unified=0 --diff-filter=ACMR | grep '^+' || true)
 names=$(git diff --cached --name-only --diff-filter=ACMR)
 

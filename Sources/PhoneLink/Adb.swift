@@ -37,7 +37,7 @@ public final class AdbStream: @unchecked Sendable {
     }
 
     func lengthPrefixed() throws -> Data {
-        guard let n = Int(String(decoding: try read(4), as: UTF8.self), radix: 16) else { throw PhoneError("adb: unexpected answer") }
+        guard let n = Int(String(decoding: try read(4), as: UTF8.self), radix: 16), n >= 0 else { throw PhoneError("adb: unexpected answer") }
         return try read(n)
     }
 
@@ -58,6 +58,13 @@ public final class AdbStream: @unchecked Sendable {
         var all = Data(), chunk = [UInt8](repeating: 0, count: 16384)
         while case let n = Darwin.read(fd, &chunk, chunk.count), n > 0 { all.append(contentsOf: chunk[0..<n]) }
         return all
+    }
+
+    /// Whatever arrives next; nil at the end.
+    public func readSome() -> Data? {
+        var chunk = [UInt8](repeating: 0, count: 4096)
+        let n = Darwin.read(fd, &chunk, chunk.count)
+        return n > 0 ? Data(chunk[0..<n]) : nil
     }
 
     public func write(_ data: Data) throws {

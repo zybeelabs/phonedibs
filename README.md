@@ -1,5 +1,7 @@
 # PhoneDibs
 
+by [Zybee Labs](https://zybee.ai)
+
 **Your agents call dibs on your phone.** One real Android phone, many coding agents, one queue.
 
 > Early development. The queue, `dibs exec` and a first menu bar app with live picture work today. Scripts and KVM support are being built; see [the plan](docs/plan.md).
@@ -15,7 +17,7 @@ Two agents on one phone install over each other's app and tap into each other's 
 
 - **Works with any tool.** `dibs exec` wraps adb, Gradle, Maestro or whatever your agent uses.
 - **Nobody blocks the phone forever.** Dead processes, idle agents and stuck commands lose it by themselves.
-- **You come first.** `dibs pause` freezes the running command, and `dibs resume` lets it go on.
+- **You come first.** Touch the phone and the agents stop; they go on 30 seconds after your last touch. `dibs pause` freezes the running command, and `dibs resume` lets it go on.
 - **Small.** The service uses about 2 MB and quits when nobody needs it. (`scripts/e2e.sh memory` measures it.)
 
 ## Build
@@ -32,6 +34,10 @@ scripts/e2e.sh              # real processes, no phone needed
 
 The queue is cooperative: an agent that calls `adb` without `dibs` is not stopped. It is not a security boundary between programs of the same user.
 
+## Security and privacy
+
+No account, no telemetry, no cloud. Pictures of your phone stay on your Mac. How to report a problem, and what PhoneDibs does not protect against: [SECURITY.md](SECURITY.md).
+
 ## Licence
 
-MIT
+MIT, © Zybee Labs

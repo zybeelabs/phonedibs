@@ -119,7 +119,7 @@ case "shot":
     guard let file = arguments.first else { fail("shot needs a file", 2) }
     do {
         guard let phone = try Adb.phones().first else { fail("no phone connected", 69) }
-        try Snapshot.png(serial: phone.serial, server: try videoServer()).write(to: URL(fileURLWithPath: file))
+        try Snapshot.png(serial: phone.serial, server: try videoServer()).writePrivately(to: file)
         print(file)
     } catch { fail(error.localizedDescription, 1) }
 case "release": _ = ask(Request(.release, client: me)); print("released")
@@ -129,7 +129,7 @@ case "kick": _ = ask(Request(.evict)); print("done")
 case "serve":
     var timeouts = Timeouts()
     if let v = environment["DIBS_IDLE"].flatMap(Double.init) { timeouts.idleContended = v }
-    exit(Service(paths, timeouts: timeouts).run(idleExit: environment["DIBS_IDLE_EXIT"].flatMap(Double.init) ?? 600) ? 0 : 1)
+    exit(Service(paths, timeouts: timeouts).run(idleExit: environment["DIBS_IDLE_EXIT"].flatMap(Double.init) ?? 600, watchTouches: environment["DIBS_TOUCH"] != "0") ? 0 : 1)
 case "stop": _ = ask(Request(.stop))
 case "help", "-h", "--help": print(usage)
 default: fail("unknown command \(command)\n\n\(usage)", 2)

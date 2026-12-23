@@ -54,6 +54,9 @@ struct Panel: View {
 
     @ViewBuilder private func people(late: Double) -> some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let left = model.status.resumesIn {
+                Label("You are using the phone. Agents go on in \(duration(left - late)).", systemImage: "hand.tap.fill").foregroundStyle(.orange)
+            }
             if let h = model.status.holder {
                 HStack {
                     Image(systemName: taken ? "pause.circle.fill" : "play.circle.fill").foregroundStyle(taken ? .orange : .green)
@@ -64,7 +67,7 @@ struct Panel: View {
                     Button { model.send(.evict) } label: { Image(systemName: "xmark.circle") }
                         .buttonStyle(.plain).help("Take the phone away from this agent")
                 }
-            } else {
+            } else if model.status.resumesIn == nil {
                 Text(taken ? "Agents are paused. The phone is yours." : "Free. No agent is using the phone.").foregroundStyle(.secondary)
             }
             ForEach(Array(model.status.queue.enumerated()), id: \.element.id) { i, w in

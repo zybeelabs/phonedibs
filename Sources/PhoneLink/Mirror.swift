@@ -66,7 +66,9 @@ public final class Mirror: @unchecked Sendable {
             let head = [UInt8](try stream.read(12))
             let last = head[8...].reduce(0) { $0 << 8 | Int($1) }
             if head[0] & 0x80 != 0 {
-                handle(.size(width: head[4..<8].reduce(0) { $0 << 8 | Int($1) }, height: last))
+                let width = head[4..<8].reduce(0) { $0 << 8 | Int($1) }
+                guard 1...16384 ~= width, 1...16384 ~= last else { throw PhoneError("damaged video stream") }
+                handle(.size(width: width, height: last))
                 continue
             }
             guard last > 0, last < 16 << 20 else { throw PhoneError("damaged video stream") }

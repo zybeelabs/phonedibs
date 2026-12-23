@@ -26,6 +26,7 @@ Replies carry an `event`: `ok`, `granted`, `busy`, `paused`, `resumed`, `revoked
 | Holder idle, nobody waiting | 10 min |
 | Holder busy, others waiting | 20 min after the first of them arrived |
 | One step | 10 min |
+| Pause after a touch on the phone | 30 s after the last one |
 | Place in the queue without a connected client | 3 min |
 
 An agent is identified by its process and an optional name (`--as`). Names are never guessed: without one, a call belongs to the main session.

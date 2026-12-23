@@ -10,6 +10,8 @@ public struct Timeouts: Codable, Sendable {
     public var place = 180.0
     /// The phone is free, but the first in the queue is not connected right now.
     public var turn = 45.0
+    /// Agents go on this long after the last touch.
+    public var afterTouch = 30.0
     public init() {}
 }
 
@@ -55,6 +57,8 @@ public struct Broker: Sendable {
     public private(set) var generation: UInt64
     /// Set while the human has the phone; every timer stands still.
     public private(set) var takenOverAt: Double?
+    /// Set when a touch started the pause: agents go on by themselves after this moment.
+    public private(set) var resumeAt: Double?
     private var lost: [String: String] = [:]
 
     public init(timeouts: Timeouts = Timeouts(), generation: UInt64 = 0) {
@@ -136,14 +140,27 @@ public struct Broker: Sendable {
 
     // MARK: human
 
+    /// A deliberate pause lasts until `handBack`, also when a touch had started it.
     public mutating func takeOver(now: Double) {
         if takenOverAt == nil { takenOverAt = now }
+        resumeAt = nil
+    }
+
+    /// Somebody touched the phone itself.
+    public mutating func touched(now: Double) {
+        if takenOverAt == nil {
+            takenOverAt = now
+        } else if resumeAt == nil {
+            return
+        }
+        resumeAt = now + timeouts.afterTouch
     }
 
     public mutating func handBack(now: Double) {
         guard let start = takenOverAt else { return }
         let pause = now - start
         takenOverAt = nil
+        resumeAt = nil
         lease?.lastUsed += pause
         if let steps = lease?.steps {
             lease?.steps = steps.map { Step(name: $0.name, since: $0.since + pause) }
@@ -159,6 +176,7 @@ public struct Broker: Sendable {
     // MARK: timeouts
 
     public mutating func expire(now: Double, alive: (Client) -> Bool) {
+        if let resumeAt, now >= resumeAt { handBack(now: now) }
         queue.removeAll { !alive($0.client) || (takenOverAt == nil && $0.connections == 0 && now - $0.seen > timeouts.place) }
         guard let lease else { return }
         if !alive(lease.client) { return evict(why: "its process ended") }

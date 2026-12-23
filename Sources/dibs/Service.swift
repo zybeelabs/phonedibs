@@ -1,5 +1,6 @@
 import DibsCore
 import Foundation
+import PhoneLink
 
 private struct Saved: Codable {
     var generation: UInt64
@@ -24,7 +25,10 @@ final class Service: @unchecked Sendable {
     }
 
     /// Returns false when another service is already running; its socket stays untouched.
-    func run(idleExit: Double) -> Bool {
+    func run(idleExit: Double, watchTouches: Bool) -> Bool {
+        var folder = stat()
+        guard lstat(paths.home, &folder) == 0, folder.st_mode & S_IFMT == S_IFDIR, folder.st_uid == getuid(), chmod(paths.home, 0o700) == 0
+        else { fatalError("\(paths.home) is not a folder of this user") }
         let lock = open(paths.lock, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else { return false }
         unlink(paths.socket)
@@ -44,6 +48,7 @@ final class Service: @unchecked Sendable {
                 Thread.detachNewThread { autoreleasepool { self.serve(fd) } }
             }
         }
+        if watchTouches { Thread.detachNewThread { [self] in followTouches() } }
         changed.lock()
         while !stopping {
             update()
@@ -56,18 +61,37 @@ final class Service: @unchecked Sendable {
         return true
     }
 
+    /// Pauses the agents while somebody touches the phone. Never returns.
+    private func followTouches() {
+        while true {
+            changed.lock()
+            while connections == 0, broker.lease == nil, broker.queue.isEmpty { changed.wait(until: Date() + 5) }
+            changed.unlock()
+            if let phone = try? Adb.phones().first, let touches = try? TouchSensor.open(phone.serial) {
+                while touches.readSome() != nil {
+                    changed.withLock {
+                        broker.touched(now: uptime())
+                        changed.broadcast()
+                    }
+                }
+            }
+            sleep(3)
+        }
+    }
+
     /// Call with the lock held.
     private func update() {
         broker.expire(now: uptime(), alive: isAlive)
         guard saved.generation != broker.generation || saved.holder != broker.lease?.client else { return }
         saved = Saved(generation: broker.generation, holder: broker.lease?.client)
-        try? JSONEncoder().encode(saved).write(to: URL(fileURLWithPath: paths.state), options: .atomic)
+        try? JSONEncoder().encode(saved).writePrivately(to: paths.state)
         changed.broadcast()
     }
 
     private func serve(_ fd: Int32) {
         let line = Line(fd: fd)
-        guard let r = line.receive(Request.self) else { return }
+        guard var r = line.receive(Request.self) else { return }
+        r.sanitize()
         guard r.v == 1 else { _ = line.send(Reply(.error, "unsupported protocol version \(r.v)")); return }
         changed.lock()
         connections += 1
@@ -97,7 +121,7 @@ final class Service: @unchecked Sendable {
         var last = ""
         while !line.peerGone {
             update()
-            let now = "\(broker.lease?.generation ?? 0) \(broker.lease?.steps ?? []) \(broker.queue.map { "\($0.client.id)\($0.connections)" }) \(broker.takenOverAt ?? 0)"
+            let now = "\(broker.lease?.generation ?? 0) \(broker.lease?.steps ?? []) \(broker.queue.map { "\($0.client.id)\($0.connections)" }) \(broker.takenOverAt ?? 0) \(Int(broker.resumeAt ?? 0))"
             if now != last, !line.send(Reply(.ok, status: Status(broker, now: uptime()))) { return }
             last = now
             changed.wait(until: Date() + 1)

@@ -15,6 +15,16 @@ public struct Request: Codable, Sendable {
         self.step = step
         self.wait = wait
     }
+
+    /// Names come from other programs and end up in terminals and in front of agents.
+    public mutating func sanitize() {
+        if var c = client {
+            c.id = plain(c.id)
+            c.label = plain(c.label)
+            client = c
+        }
+        step = step.map(plain)
+    }
 }
 
 public struct Reply: Codable, Sendable {
@@ -42,11 +52,14 @@ public struct Status: Codable, Sendable {
         public var connected: Bool
     }
     public var takenOver: Bool
+    /// Only when a touch started the pause.
+    public var resumesIn: Double?
     public var holder: Holder?
     public var queue: [Waiter]
 
     public init(_ b: Broker, now: Double) {
         takenOver = b.takenOverAt != nil
+        resumesIn = b.resumeAt.map { max(0, $0 - now) }
         let clock = b.takenOverAt ?? now
         holder = b.lease.map {
             Holder(id: $0.client.id, label: $0.client.label, heldFor: now - $0.since,
@@ -56,7 +69,7 @@ public struct Status: Codable, Sendable {
     }
 
     public var text: String {
-        var line = takenOver ? "agents are paused" : holder == nil ? "free" : "in use"
+        var line = takenOver ? resumesIn.map { "you are using it; agents go on in \(duration($0))" } ?? "agents are paused" : holder == nil ? "free" : "in use"
         if let h = holder {
             line += "\n  now   \(h.id) \(h.label), \(duration(h.heldFor))"
             line += h.steps.isEmpty ? ", idle \(duration(h.idleFor))" : ", running \(h.steps.joined(separator: " + "))"
@@ -65,6 +78,22 @@ public struct Status: Codable, Sendable {
             line += "\n  \(i + 1).    \(w.id) \(w.label), waiting \(duration(w.waitingFor))\(w.connected ? "" : " (away)")"
         }
         return line
+    }
+}
+
+/// Letters, digits and a few harmless signs, at most 60 characters.
+public func plain(_ text: String) -> String {
+    String(text.map { $0.isLetter || $0.isNumber || "-_.:/ ".contains($0) ? $0 : "?" }.prefix(60))
+}
+
+public extension Data {
+    /// Readable by this user only, from the first byte on.
+    func writePrivately(to path: String) throws {
+        let part = "\(path).\(getpid()).part"
+        guard FileManager.default.createFile(atPath: part, contents: self, attributes: [.posixPermissions: 0o600]), rename(part, path) == 0 else {
+            unlink(part)
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: path])
+        }
     }
 }
 

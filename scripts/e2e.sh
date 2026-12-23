@@ -9,7 +9,7 @@ if [ $# -ne 1 ]; then
   exit $bad
 fi
 work=$(mktemp -d); cd "$work" || exit 1
-export DIBS_HOME=h DIBS_IDLE_EXIT=20
+export DIBS_HOME=h DIBS_IDLE_EXIT=20 DIBS_TOUCH=0
 trap '"$dibs" stop >/dev/null 2>&1; rm -rf "$work"' EXIT
 ok() { echo "ok    $check: $*"; exit 0; }
 bad() { echo "FAIL  $check: $*"; exit 1; }
