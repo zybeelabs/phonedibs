@@ -25,6 +25,11 @@ public final class AdbStream: @unchecked Sendable {
 
     deinit { Darwin.close(fd) }
 
+    public func setTimeout(_ seconds: Int) {
+        var t = timeval(tv_sec: seconds, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &t, socklen_t(MemoryLayout<timeval>.size))
+    }
+
     /// Ends a blocked read in another thread.
     public func stop() { shutdown(fd, SHUT_RDWR) }
 

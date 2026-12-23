@@ -1,10 +1,12 @@
 import AppKit
+import DibsCore
 import SwiftUI
 
 @MainActor final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private let model = Model()
+    private var logins: NSWindow?
 
     func applicationDidFinishLaunching(_: Notification) {
         popover.behavior = .transient
@@ -14,13 +16,14 @@ import SwiftUI
         item.button?.imagePosition = .imageLeading
         model.statusChanged = { [weak self] in self?.showStatus() }
         showStatus()
+        addEditMenu()
         model.watch()
         if CommandLine.arguments.contains("--selftest") { selftest() }
     }
 
     private func showStatus() {
         let s = model.status
-        let (symbol, text) = s.takenOver ? ("pause.circle.fill", "PhoneDibs: agents are paused")
+        let (symbol, text) = !s.asks.isEmpty ? ("key.fill", "PhoneDibs: an agent asks for a login") : s.takenOver ? ("pause.circle.fill", "PhoneDibs: agents are paused")
             : s.holder != nil ? ("iphone.radiowaves.left.and.right", "PhoneDibs: an agent is using the phone") : ("iphone", "PhoneDibs: free")
         item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: text)
         item.button?.title = s.queue.isEmpty ? "" : " \(s.queue.count)"
@@ -30,12 +33,38 @@ import SwiftUI
     @objc private func toggle() {
         if popover.isShown { return popover.performClose(nil) }
         guard let button = item.button else { return }
-        let host = NSHostingController(rootView: Panel(model: model))
+        let host = NSHostingController(rootView: Panel(model: model, openLogins: { [weak self] in self?.showLogins() }))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         model.startViewing()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    private func showLogins() {
+        popover.performClose(nil)
+        let window = logins ?? NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        window.title = "Logins for agents"
+        window.isReleasedWhenClosed = false
+        window.sharingType = .none  // keeps it out of screenshots and screen sharing
+        window.contentViewController = NSHostingController(rootView: Logins(model: model))
+        window.center()
+        logins = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Without a menu, copy and paste do not work in text fields.
+    private func addEditMenu() {
+        let edit = NSMenu(title: "Edit")
+        for (title, action, key) in [("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy), "c"), ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a")] {
+            edit.addItem(withTitle: title, action: action, keyEquivalent: key)
+        }
+        let bar = NSMenu(), item = NSMenuItem()
+        item.submenu = edit
+        bar.addItem(NSMenuItem())
+        bar.addItem(item)
+        NSApp.mainMenu = bar
     }
 
     func popoverDidClose(_: Notification) {
@@ -59,10 +88,25 @@ import SwiftUI
             view.cacheDisplay(in: view.bounds, to: image)
             try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
         }
-        at(1) { self.toggle() }
+        at(1) { self.toggle(); self.popover.appearance = NSAppearance(named: .aqua) }
         at(5) { report("agent"); self.model.send(.takeover) }
         at(6.5) { report("paused"); self.model.send(.handback) }
-        at(8) { report("resumed"); self.popover.close() }
+        at(8) {
+            report("resumed")
+            self.model.sample = true
+            self.model.status = Status(Broker(), asks: [Ask(id: 1, client: "claude:1/checkout", label: "shop", entry: "google", place: "accounts.example.com")], now: 0)
+        }
+        at(8.6) {
+            report("ask")
+            let host = NSHostingView(rootView: Logins(model: self.model, names: ["google", "shop"]))
+            host.appearance = NSAppearance(named: .aqua)
+            host.frame.size = host.fittingSize
+            if let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: image)
+                try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/logins.png"))
+            }
+            self.popover.close()
+        }
         at(10) { NSApp.terminate(nil) }
     }
 }

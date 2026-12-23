@@ -10,6 +10,12 @@ dibs: one phone, many agents, one queue
   dibs acquire                  wait for the phone and keep it between commands
   dibs release                  done; the next one may go
   dibs shot FILE.png            picture of the screen; needs no turn
+  dibs fill NAME [--enter]      type a stored password into the field with the cursor
+  dibs fill NAME --user         type its user name
+  dibs vault list               names of the stored logins
+  dibs vault add NAME --user USER [--site HOST] [--app ID]
+  dibs vault remove NAME        both only for a person, with Touch ID
+  dibs vault allow|today|deny ID  answer an agent that wants to sign in
   dibs pause / dibs resume      agents stop where they are / go on
   dibs kick                     take the phone away from the current agent
 
@@ -88,20 +94,79 @@ func videoServer() throws -> Data {
     return data
 }
 
+func answer(_ reply: Reply) {
+    guard reply.event == .ok else { fail(reply.message ?? "failed", reply.event == .busy ? 75 : reply.event == .revoked ? 70 : 1) }
+    if let text = reply.message, !text.isEmpty { print(text) }
+}
+
+func vault(_ words: [String]) {
+    var words = words[...]
+    let verb = words.popFirst() ?? "list", what = words.popFirst() ?? ""
+    switch verb {
+    case "list": answer(ask(Request(.vaultList)))
+    case "remove": var r = Request(.vaultRemove); r.name = what; answer(ask(r))
+    case "allow", "today", "deny":
+        var r = Request(.decide)
+        r.ask = Int(what)
+        r.decision = verb == "allow" ? .once : verb == "today" ? .today : .no
+        answer(ask(r))
+    case "add":
+        var entry = Entry(name: what, user: "", password: "-", apps: [], sites: [])
+        while let option = words.popFirst() {
+            guard let value = words.popFirst() else { fail("\(option) needs a value", 2) }
+            switch option {
+            case "--user": entry.user = value
+            case "--site": entry.sites.append(value.lowercased())
+            case "--app": entry.apps.append(value)
+            default: fail("unknown option. A password is never an argument; dibs asks for it", 2)
+            }
+        }
+        if let problem = entry.problem { fail(problem, 2) }
+        entry.password = hiddenLine("Password for \(what): ")
+        var r = Request(.vaultAdd)
+        r.entry = entry
+        answer(ask(r))
+    default: fail("vault knows list, add, remove, allow, today and deny", 2)
+    }
+}
+
+/// Only from a real terminal: a password in a pipe or an argument has already been seen by somebody.
+func hiddenLine(_ prompt: String) -> String {
+    #if DIBS_TEST
+    return readLine() ?? ""
+    #else
+    var buffer = [CChar](repeating: 0, count: 1024)
+    guard readpassphrase(prompt, &buffer, buffer.count, RPP_REQUIRE_TTY) != nil else { fail("a person has to do this in a terminal", 2) }
+    defer { buffer.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
+    return String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+    #endif
+}
+
 var arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.isEmpty ? "help" : arguments.removeFirst()
 var name: String?, wait = 90.0, json = false
-parse: while let option = arguments.first {
-    switch option {
+// Options may stand anywhere, except after the command that `exec` runs.
+var rest: [String] = []
+while let word = arguments.first {
+    switch word {
     case "--as", "--wait":
-        guard arguments.count > 1 else { fail("\(option) needs a value", 2) }
-        if option == "--as" { name = arguments[1] } else if let s = Double(arguments[1]) { wait = s } else { fail("--wait needs seconds", 2) }
+        guard arguments.count > 1 else { fail("\(word) needs a value", 2) }
+        if word == "--as" { name = arguments[1] } else if let s = Double(arguments[1]), s >= 0 { wait = s } else { fail("--wait needs seconds", 2) }
         arguments.removeFirst(2)
-    case "--json": json = true; arguments.removeFirst()
-    case "--": arguments.removeFirst(); break parse
-    default: break parse
+        continue
+    case "--json": json = true
+    default:
+        if command == "exec" {
+            if word == "--" { arguments.removeFirst() }
+            rest = arguments
+            arguments = []
+            continue
+        }
+        rest.append(word)
     }
+    arguments.removeFirst()
 }
+arguments = rest
 let me = caller(as: name, claudePID: environment["CLAUDE_PID"].flatMap(Int32.init))
 
 switch command {
@@ -115,6 +180,19 @@ case "acquire":
     let reply = ask(Request(.acquire, client: me, wait: wait))
     guard reply.event == .granted else { fail(reply.message ?? "not granted", 75) }
     print("yours, \(me.id)")
+case "fill":
+    guard let entry = arguments.first, !entry.hasPrefix("-") else { fail("fill needs the name of an entry", 2) }
+    var r = Request(.fill, client: me, wait: wait)
+    r.name = entry
+    for flag in arguments.dropFirst() {
+        switch flag {
+        case "--user": r.user = true
+        case "--enter": r.enter = true
+        default: fail("unknown option", 2)
+        }
+    }
+    answer(ask(r))
+case "vault": vault(arguments)
 case "shot":
     guard let file = arguments.first else { fail("shot needs a file", 2) }
     do {

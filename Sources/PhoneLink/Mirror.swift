@@ -2,10 +2,7 @@ import CoreMedia
 import Foundation
 
 /// The phone's screen as H.264, from a scrcpy server that runs only as long as this object does.
-/// scrcpy's protocol is internal and changes between versions: version, hash and parser belong together.
 public final class Mirror: @unchecked Sendable {
-    public static let version = "5.2"
-
     public enum Event {
         case size(width: Int, height: Int)
         case frame(CMSampleBuffer, key: Bool)
@@ -41,24 +38,8 @@ public final class Mirror: @unchecked Sendable {
     /// Blocks until `stop()` or an error.
     public func run(maxSize: Int = 1024, fps: Int = 30, bitRate: Int = 2_000_000, _ handle: (Event) -> Void) throws {
         defer { stop() }
-        let id = String(format: "%08x", UInt32.random(in: 1...0x7fff_ffff))
-        let jar = "/data/local/tmp/phonedibs-\(id).jar"
-        try Adb.push(serial, server, to: jar)
-        let command = "CLASSPATH=\(jar) app_process / com.genymobile.scrcpy.Server \(Self.version) scid=\(id) log_level=warn "
-            + "tunnel_forward=true audio=false control=false power_on=false send_device_meta=false send_dummy_byte=false "
-            + "max_size=\(maxSize) max_fps=\(fps) video_bit_rate=\(bitRate)"
-        let log = try keep(Adb.open(serial, "shell:\(command); rm -f \(jar)"))
-
-        var video: AdbStream?
-        for _ in 0..<50 where video == nil {
-            if lock.withLock({ stopped }) { throw CancellationError() }
-            video = try? Adb.open(serial, "localabstract:scrcpy_\(id)")
-            if video == nil { usleep(100_000) }
-        }
-        guard let video else {
-            log.stop()
-            throw PhoneError("the phone did not start its video. \(String(decoding: log.readToEnd().suffix(300), as: UTF8.self))")
-        }
+        let video = try Scrcpy.start(serial, server, "control=false max_size=\(maxSize) max_fps=\(fps) video_bit_rate=\(bitRate)",
+                                     keep: keep, stopped: { self.lock.withLock { self.stopped } })
         let stream = try keep(video)
         guard try stream.read(4) == Data("h264".utf8) else { throw PhoneError("unexpected video format") }
         var format: CMVideoFormatDescription?

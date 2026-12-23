@@ -22,6 +22,9 @@ cat >"$app/Contents/Info.plist" <<'P'
 <key>LSUIElement</key><true/>
 </dict></plist>
 P
-codesign --force --sign - "$app/Contents/MacOS/dibs"
-codesign --force --sign - "$app"
+# The hardened runtime keeps foreign code out of the program that the Keychain trusts.
+codesign --force --options runtime --sign - "$app/Contents/MacOS/dibs"
+codesign --force --options runtime --sign - "$app"
+if codesign -d --entitlements - "$app/Contents/MacOS/dibs" 2>/dev/null | grep -q get-task-allow; then echo "debuggable build" >&2; exit 1; fi
+if strings -a "$app/Contents/MacOS/dibs" | grep -q DIBS_TEST_PRESENCE; then echo "this is a test build" >&2; exit 1; fi
 echo "$app"

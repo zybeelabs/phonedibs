@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the real app for ten seconds with two waiting agents and a connected phone. Usage: scripts/app-check.sh [FOLDER]
+# Runs the real app for twelve seconds with two waiting agents and a connected phone. Usage: scripts/app-check.sh [FOLDER]
 cd "$(dirname "$0")/.." || exit 1
 out=${1:-$(mktemp -d)}; bin=$PWD/.build/PhoneDibs.app/Contents/MacOS
 "$bin/dibs" exec --as checkout -- sleep 9 & one=$!

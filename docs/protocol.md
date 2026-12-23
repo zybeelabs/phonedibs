@@ -15,6 +15,9 @@ One JSON object per line over the Unix socket `~/.phonedibs/s`. Only the same us
 | `release` | Gives the phone or the place in the queue back |
 | `takeover`, `handback` | The human takes the phone; every step pauses and every timer stands still |
 | `evict` | Takes the phone from its holder |
+| `fill` | Types a stored login into the focused field; needs the phone and a permission |
+| `vaultList`, `vaultAdd`, `vaultRemove` | Names of the logins; saving and deleting ask for Touch ID |
+| `decide` | A person's answer to an agent that wants to sign in: `once`, `today` or `no` |
 | `stop` | Ends the service |
 
 Replies carry an `event`: `ok`, `granted`, `busy`, `paused`, `resumed`, `revoked` or `error`. `busy` always means that nothing ran.
@@ -29,4 +32,6 @@ Replies carry an `event`: `ok`, `granted`, `busy`, `paused`, `resumed`, `revoked
 | Pause after a touch on the phone | 30 s after the last one |
 | Place in the queue without a connected client | 3 min |
 
-An agent is identified by its process and an optional name (`--as`). Names are never guessed: without one, a call belongs to the main session.
+`status` lists open questions in `asks`. No reply ever contains a password or user name.
+
+The service checks that the process named in `client` really belongs to the caller. An agent is identified by its process and an optional name (`--as`). Names are never guessed: without one, a call belongs to the main session.

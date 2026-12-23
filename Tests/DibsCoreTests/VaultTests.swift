@@ -1,0 +1,66 @@
+import Foundation
+import Testing
+@testable import DibsCore
+@testable import PhoneLink
+
+private func entry(apps: [String] = [], sites: [String] = []) -> Entry {
+    Entry(name: "test", user: "someone@example.com", password: "not-a-real-password", apps: apps, sites: sites)
+}
+private func https(_ host: String) -> Place { .site(scheme: "https:", host: host) }
+
+@Test func siteMustMatchExactly() {
+    let e = entry(sites: ["accounts.example.com"])
+    #expect(e.problem == nil)
+    #expect(e.allows(https("accounts.example.com")))
+    for host in ["example.com", "evil-accounts.example.com", "accounts.example.com.evil.net", "accounts.example.co", "xaccounts.example.com", ""] {
+        #expect(!e.allows(https(host)), "\(host)")
+    }
+    #expect(!e.allows(.site(scheme: "http:", host: "accounts.example.com")))
+    #expect(!e.allows(.app("accounts.example.com")))
+}
+
+@Test func wildcardCoversSubdomainsOnly() {
+    let e = entry(sites: ["*.example.com"])
+    #expect(e.problem == nil)
+    #expect(e.allows(https("a.example.com")) && e.allows(https("a.b.example.com")))
+    #expect(!e.allows(https("example.com")) && !e.allows(https("notexample.com")) && !e.allows(https("example.com.evil.net")))
+}
+
+@Test(arguments: ["*", "*.com", "*.co.uk", "*.github.io", "*.workers.dev", "com", "https://example.com", "example.com/login", "exa mple.com", "*.*.com", "-a.com", ""])
+func tooWideOrBrokenSitesAreRefused(site: String) { #expect(entry(sites: [site]).problem != nil) }
+
+@Test func browsersCannotBeAnAppTarget() {
+    #expect(entry(apps: ["com.android.chrome"]).problem != nil)
+    #expect(entry(apps: ["com.example.shop"]).problem == nil)
+    #expect(entry(apps: ["com.example.shop; reboot"]).problem != nil)
+    #expect(entry().problem != nil)
+}
+
+@Test func permissionsAreBoundToAgentAndEntry() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    var g = Grants()
+    let a = Client(id: "a"), site = https("example.com")
+    g.ask(a, "shop", site)
+    g.ask(a, "shop", site)
+    #expect(g.asks.count == 1)
+    g.decide(g.asks[0].id, .once, now: now)
+    do { let r = [g.use("b", "shop", now: now), g.use("a", "bank", now: now), g.use("a", "shop", now: now), g.use("a", "shop", now: now)]; #expect(r == [false, false, true, false]) }
+
+    g.ask(a, "shop", site)
+    g.decide(g.asks[0].id, .today, now: now)
+    do { let r = [g.use("a", "shop", now: now), g.use("a", "shop", now: now + 60), g.use("a", "shop", now: now + 86400)]; #expect(r == [true, true, false]) }
+    g.forget("shop")
+    do { let r = g.use("a", "shop", now: now); #expect(!r) }
+
+    g.ask(a, "shop", site)
+    g.decide(g.asks[0].id, .no, now: now)
+    #expect(g.isRefused("a", "shop", now: now + 299) && !g.isRefused("a", "shop", now: now + 301))
+}
+
+@Test func fieldKindComesFromAndroid() {
+    func dump(_ type: String) -> String { "x inputType=0x81 packageName=old.app\n mInputStarted=true\n mInputEditorInfo:\n inputType=0x\(type) imeOptions=0x0\n packageName=com.example.shop autofillId=1" }
+    for t in ["81", "91", "e1", "12", "800081"] { #expect(Field.parse(dump(t)) == ("com.example.shop", .password), "\(t)") }
+    for t in ["1", "21", "890a1", "2"] { #expect(Field.parse(dump(t)) == ("com.example.shop", .text), "\(t)") }
+    #expect(Field.parse(dump("0")).app == nil)
+    #expect(Field.parse("mInputEditorInfo: inputType=0x81 packageName=a.b").app == nil)
+}

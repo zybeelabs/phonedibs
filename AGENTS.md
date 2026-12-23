@@ -13,9 +13,13 @@ This covers code, tests, docs, commit messages, screenshots, recordings and buil
 
 Examples use `192.0.2.x`, `example.com` and invented serials.
 
+## Never as a feature
+
+Agents do not spend money. No payment data, no wallets, no purchases.
+
 ## Before every commit
 
-1. `swift test` and `scripts/e2e.sh`; `scripts/app-check.sh` after changes to the app.
+1. `swift test` and `scripts/e2e.sh`; `scripts/app-check.sh` after changes to the app; `scripts/vault-check.sh` after changes to the vault, the page check or the protocol. Both need a phone.
 2. `scripts/privacy-check.sh`
 3. `TZ=UTC git commit` with a GitHub noreply address. The hooks need `git config core.hooksPath .githooks` once.
 

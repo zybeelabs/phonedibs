@@ -1,5 +1,5 @@
 #!/bin/sh
-# Downloads the pinned scrcpy server (Apache-2.0). Version and hash must match Sources/PhoneLink/Mirror.swift.
+# Downloads the pinned scrcpy server (Apache-2.0). Version and hash must match Sources/PhoneLink/Scrcpy.swift.
 set -eu
 version=5.2
 sha=24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56

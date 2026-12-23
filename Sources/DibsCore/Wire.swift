@@ -2,12 +2,22 @@ import Foundation
 
 /// Protocol v1: one JSON object per line over a Unix socket. See docs/protocol.md.
 public struct Request: Codable, Sendable {
-    public enum Op: String, Codable, Sendable { case status, watch, acquire, run, release, takeover, handback, evict, stop }
+    public enum Op: String, Codable, Sendable { case status, watch, acquire, run, release, takeover, handback, evict, stop
+        case fill, vaultAdd, vaultList, vaultRemove, decide
+    }
     public var v = 1
     public var op: Op
     public var client: Client?
     public var step: String?
     public var wait: Double?
+    /// Vault: the entry to use or change, and what to do with it.
+    public var name: String?
+    public var entry: Entry?
+    /// Take the password from this existing Keychain entry; macOS asks the user.
+    public var source: String?
+    public var user, enter: Bool?
+    public var ask: Int?
+    public var decision: Decision?
 
     public init(_ op: Op, client: Client? = nil, step: String? = nil, wait: Double? = nil) {
         self.op = op
@@ -56,8 +66,11 @@ public struct Status: Codable, Sendable {
     public var resumesIn: Double?
     public var holder: Holder?
     public var queue: [Waiter]
+    /// Agents that want to use a login and wait for a person.
+    public var asks: [Ask]
 
-    public init(_ b: Broker, now: Double) {
+    public init(_ b: Broker, asks: [Ask] = [], now: Double) {
+        self.asks = asks
         takenOver = b.takenOverAt != nil
         resumesIn = b.resumeAt.map { max(0, $0 - now) }
         let clock = b.takenOverAt ?? now
@@ -77,6 +90,7 @@ public struct Status: Codable, Sendable {
         for (i, w) in queue.enumerated() {
             line += "\n  \(i + 1).    \(w.id) \(w.label), waiting \(duration(w.waitingFor))\(w.connected ? "" : " (away)")"
         }
+        for a in asks { line += "\n  key   \(a.client) \(a.label) wants to sign in with \(a.entry) in \(a.place); a person answers with: dibs vault allow \(a.id)" }
         return line
     }
 }

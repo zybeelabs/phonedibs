@@ -36,7 +36,10 @@ import PhoneLink
         }
     }
 
+    @ObservationIgnored var sample = false  // selftest shows made-up data
+
     private func show(_ new: Status) {
+        if sample { return }
         status = new
         statusAt = Date()
         statusChanged()
@@ -47,6 +50,18 @@ import PhoneLink
         DispatchQueue.global(qos: .userInitiated).async {
             guard let line = paths.open(service: tool), line.send(Request(op, client: client)) else { return }
             _ = line.receive(Reply.self)
+        }
+    }
+
+    /// Runs off the main thread; may take as long as a person needs for Touch ID.
+    func request(_ r: Request) async -> Reply {
+        let paths = paths, tool = tool
+        return await withCheckedContinuation { done in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let line = paths.open(service: tool)
+                let reply = line?.send(r) == true ? line?.receive(Reply.self) : nil
+                done.resume(returning: reply ?? Reply(.error, "The PhoneDibs service does not answer"))
+            }
         }
     }
 

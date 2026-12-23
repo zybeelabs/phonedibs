@@ -9,8 +9,9 @@ private struct Saved: Codable {
 
 final class Service: @unchecked Sendable {
     private let paths: Paths
-    private let changed = NSCondition()
-    private var broker: Broker
+    let changed = NSCondition()
+    var broker: Broker
+    var grants = Grants()
     private var saved: Saved
     private var connections = 0
     private var lastSeen = uptime()
@@ -29,6 +30,8 @@ final class Service: @unchecked Sendable {
         var folder = stat()
         guard lstat(paths.home, &folder) == 0, folder.st_mode & S_IFMT == S_IFDIR, folder.st_uid == getuid(), chmod(paths.home, 0o700) == 0
         else { fatalError("\(paths.home) is not a folder of this user") }
+        var none = rlimit(rlim_cur: 0, rlim_max: 0)
+        setrlimit(RLIMIT_CORE, &none)  // no memory dumps with passwords in them
         let lock = open(paths.lock, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else { return false }
         unlink(paths.socket)
@@ -58,6 +61,7 @@ final class Service: @unchecked Sendable {
         }
         unlink(paths.socket)
         changed.unlock()
+        usleep(200_000)  // lets the answer to `stop` out
         return true
     }
 
@@ -80,7 +84,7 @@ final class Service: @unchecked Sendable {
     }
 
     /// Call with the lock held.
-    private func update() {
+    func update() {
         broker.expire(now: uptime(), alive: isAlive)
         guard saved.generation != broker.generation || saved.holder != broker.lease?.client else { return }
         saved = Saved(generation: broker.generation, holder: broker.lease?.client)
@@ -93,6 +97,7 @@ final class Service: @unchecked Sendable {
         guard var r = line.receive(Request.self) else { return }
         r.sanitize()
         guard r.v == 1 else { _ = line.send(Reply(.error, "unsupported protocol version \(r.v)")); return }
+        if let c = r.client, !belongs(fd, to: c.pid) { _ = line.send(Reply(.error, "the caller is not part of process \(c.pid)")); return }
         changed.lock()
         connections += 1
         lastSeen = uptime()
@@ -104,12 +109,16 @@ final class Service: @unchecked Sendable {
         case .handback: broker.handBack(now: uptime())
         case .evict: broker.evict(why: "removed by the user")
         case .stop: stopping = true
+        case .fill, .vaultAdd, .vaultList, .vaultRemove, .decide:
+            changed.unlock()
+            reply = desk(r, line)
+            changed.lock()
         case .release: if let c = r.client { broker.release(c.id) }
         case .acquire, .run:
             if let c = r.client { reply = wait(for: c, r, line) } else { reply = Reply(.error, "client missing") }
         }
         update()
-        reply.status = Status(broker, now: uptime())
+        reply.status = Status(broker, asks: grants.asks, now: uptime())
         connections -= 1
         changed.broadcast()
         changed.unlock()
@@ -121,8 +130,8 @@ final class Service: @unchecked Sendable {
         var last = ""
         while !line.peerGone {
             update()
-            let now = "\(broker.lease?.generation ?? 0) \(broker.lease?.steps ?? []) \(broker.queue.map { "\($0.client.id)\($0.connections)" }) \(broker.takenOverAt ?? 0) \(Int(broker.resumeAt ?? 0))"
-            if now != last, !line.send(Reply(.ok, status: Status(broker, now: uptime()))) { return }
+            let now = "\(broker.lease?.generation ?? 0) \(broker.lease?.steps ?? []) \(broker.queue.map { "\($0.client.id)\($0.connections)" }) \(broker.takenOverAt ?? 0) \(Int(broker.resumeAt ?? 0)) \(grants.asks.map(\.id))"
+            if now != last, !line.send(Reply(.ok, status: Status(broker, asks: grants.asks, now: uptime()))) { return }
             last = now
             changed.wait(until: Date() + 1)
         }

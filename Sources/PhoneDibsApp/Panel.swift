@@ -4,9 +4,13 @@ import SwiftUI
 
 struct Panel: View {
     let model: Model
+    var openLogins: () -> Void = {}
+    @State private var problem = ""
 
     var body: some View {
         VStack(spacing: 12) {
+            ForEach(model.status.asks, id: \.id) { question($0) }
+            if !problem.isEmpty { Text(problem).font(.caption).foregroundStyle(.red) }
             screen
             TimelineView(.periodic(from: .now, by: 1)) { time in
                 people(late: time.date.timeIntervalSince(model.statusAt))
@@ -19,12 +23,42 @@ struct Panel: View {
                 }
                 .buttonStyle(.plain).foregroundStyle(taken ? .orange : .secondary)
                 .help(taken ? "Agents go on where they stopped" : "Use the phone yourself; agents wait until you resume them")
+                Button(action: openLogins) { Image(systemName: "key") }.buttonStyle(.plain).foregroundStyle(.secondary).help("Logins for agents")
                 Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
             .font(.caption)
         }
         .padding(14)
         .frame(width: 300)
+    }
+
+    private func question(_ ask: Ask) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text("\(Text(ask.client.split(separator: "/").dropFirst().first.map(String.init) ?? ask.label).bold()) wants to sign in with \(Text(ask.entry).bold())")
+            } icon: { Image(systemName: "key.fill").foregroundStyle(.orange) }
+            Text(ask.place).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+            HStack {
+                Button("Allow once") { decide(ask, .once) }.buttonStyle(.borderedProminent)
+                Button("Allow today") { decide(ask, .today) }
+                Spacer()
+                Button("No") { decide(ask, .no) }
+            }
+            .controlSize(.small)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func decide(_ ask: Ask, _ decision: Decision) {
+        var r = Request(.decide)
+        r.ask = ask.id
+        r.decision = decision
+        Task {
+            let reply = await model.request(r)
+            problem = reply.event == .ok ? "" : reply.message ?? "That did not work"
+        }
     }
 
     private var taken: Bool { model.status.takenOver }
