@@ -98,7 +98,7 @@ struct KVMStep: View {
             case .missing:
                 Text("Nothing found on this network. Is it switched on and in the same network as this Mac? You can also type its address.").foregroundStyle(.secondary)
                 HStack {
-                    TextField("192.168.1.20", text: $kvm.host).textFieldStyle(.roundedBorder)
+                    TextField("192.0.2.20", text: $kvm.host).textFieldStyle(.roundedBorder)
                     Button("Connect") { Task { await kvm.look() } }.disabled(kvm.host.isEmpty)
                     Button("Search again") { find() }
                 }
