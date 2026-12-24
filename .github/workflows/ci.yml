@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: swift test
+
+      # scripts/e2e.sh uses .build/release/phonedibs.
+      - name: Release build for end-to-end checks
+        run: swift build -c release
+
+      # scripts/e2e.sh runs real processes and needs no phone.
+      # scripts/app-check.sh and scripts/vault-check.sh need a real phone and
+      # are not run in CI.
+      - name: End-to-end checks
+        run: scripts/e2e.sh
+
+      # scripts/kvm-check.sh uses local mock servers and needs no KVM hardware.
+      - name: KVM certificate checks
+        run: scripts/kvm-check.sh
