@@ -1,3 +1,4 @@
+#if os(macOS)
 import CoreGraphics
 import PhoneDibsCore
 import Foundation
@@ -174,3 +175,4 @@ private func heal(wait: Double) {
         throw PhoneError("Wireless debugging is on, but adb does not find the phone. Are Mac and phone on the same network?")
     } catch { fail(error.localizedDescription, 1) }
 }
+#endif

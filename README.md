@@ -41,6 +41,20 @@ swift test                  # queue logic
 scripts/e2e.sh              # real processes, no phone needed
 ```
 
+### Linux (experimental)
+
+The command works without the app: `status`, `exec`, `acquire`, `release`, `shot`, `check`, `pause`, `resume`, `kick`, `skill` and the pause on touch. Missing so far: the app, `read`, stored logins (`vault`, `fill`) and KVMs. [SECURITY.md](SECURITY.md#linux) says why.
+
+```sh
+sudo pacman -S android-tools android-udev   # Arch; Debian and Ubuntu: sudo apt install adb
+scripts/install.sh                          # needs Swift 6 or Docker; installs into ~/.local
+phonedibs check
+```
+
+"No phone connected"? Run `adb devices`. `unauthorized` means that the phone is asking whether to trust this computer; for `no permissions`, plug it in again after installing the packages.
+
+For a live picture, install `scrcpy` from your distribution and run `scrcpy --no-control`. Clicks in a scrcpy window do not pause the agents, so run `phonedibs pause` before you take control that way.
+
 ## Limits
 
 The queue is cooperative: an agent that calls `adb` without `phonedibs` is not stopped. It is not a security boundary between programs of the same user.

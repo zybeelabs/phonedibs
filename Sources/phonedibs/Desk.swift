@@ -1,3 +1,4 @@
+#if os(macOS)
 import PhoneDibsCore
 import Foundation
 import PhoneLink
@@ -108,15 +109,4 @@ extension Service {
         }
     }
 }
-
-/// Clients name their own process; the socket knows who is really there.
-func belongs(_ fd: Int32, to pid: Int32) -> Bool {
-    var peer: pid_t = 0, size = socklen_t(MemoryLayout<pid_t>.size)
-    guard getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &peer, &size) == 0 else { return false }
-    for _ in 0..<40 {
-        if peer == pid { return true }
-        guard let p = ProcessInfoLite(peer) else { return false }
-        peer = p.parent
-    }
-    return false
-}
+#endif

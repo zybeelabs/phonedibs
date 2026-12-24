@@ -5,6 +5,7 @@ public struct ProcessInfoLite: Sendable {
     public var start: UInt64
     public var path: String
 
+    #if os(macOS)
     public init?(_ pid: Int32) {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
@@ -15,16 +16,22 @@ public struct ProcessInfoLite: Sendable {
         var buffer = [UInt8](repeating: 0, count: 4096)
         path = String(decoding: buffer[0..<Int(max(0, proc_pidpath(pid, &buffer, 4096)))], as: UTF8.self)
     }
+    #endif
 }
 
 public func isAlive(_ c: Client) -> Bool {
     guard c.pid > 0 else { return true }
+    #if os(Linux)
+    if ProcessInfoLite.hasEnded(c.pid) { return false }
+    #endif
     guard let p = ProcessInfoLite(c.pid) else { return kill(c.pid, 0) == 0 || errno == EPERM }
     return c.pidStart == 0 || p.start == c.pidStart
 }
 
+#if os(macOS)
 /// Stands still while the Mac sleeps, so nobody loses the phone over a closed lid.
 public func uptime() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
+#endif
 
 private let agents = ["claude", "codex", "gemini", "opencode", "cursor", "grok", "aider", "goose"]
 private let wrappers: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "env", "timeout", "xargs", "make", "phonedibs", "login"]

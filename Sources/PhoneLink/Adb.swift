@@ -1,29 +1,37 @@
 import Foundation
+import PhoneDibsCore
 
 public struct PhoneError: LocalizedError, Sendable {
     public var errorDescription: String?
     public init(_ message: String) { errorDescription = message }
 }
 
+// Inside AdbStream these names mean its own methods.
+private func systemClose(_ fd: Int32) { _ = close(fd) }
+private func systemRead(_ fd: Int32, _ to: UnsafeMutableRawPointer, _ count: Int) -> Int { read(fd, to, count) }
+private func systemWrite(_ fd: Int32, _ from: UnsafeRawPointer, _ count: Int) -> Int { write(fd, from, count) }
+
 /// One connection to the local adb server. Speaks its protocol directly, so no adb process per call.
 public final class AdbStream: @unchecked Sendable {
     private let fd: Int32
 
     fileprivate init() throws {
-        fd = socket(AF_INET, SOCK_STREAM, 0)
+        fd = streamSocket(AF_INET)
         var a = sockaddr_in()
         a.sin_family = sa_family_t(AF_INET)
         a.sin_port = UInt16(5037).bigEndian
         a.sin_addr.s_addr = inet_addr("127.0.0.1")
         let size = socklen_t(MemoryLayout<sockaddr_in>.size)
         let ok = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, size) } }
-        guard ok == 0 else { Darwin.close(fd); throw PhoneError("adb is not running") }
+        guard ok == 0 else { systemClose(fd); throw PhoneError("adb is not running") }
+        #if os(macOS)  // elsewhere the program ignores the signal as a whole
         var on: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, 4)
+        #endif
         _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
     }
 
-    deinit { Darwin.close(fd) }
+    deinit { systemClose(fd) }
 
     public func setTimeout(_ seconds: Int) {
         var t = timeval(tv_sec: seconds, tv_usec: 0)
@@ -31,7 +39,7 @@ public final class AdbStream: @unchecked Sendable {
     }
 
     /// Ends a blocked read in another thread.
-    public func stop() { shutdown(fd, SHUT_RDWR) }
+    public func stop() { shutdown(fd, Int32(SHUT_RDWR)) }
 
     func request(_ service: String) throws {
         try write(Data(String(format: "%04x", service.utf8.count).utf8) + Data(service.utf8))
@@ -51,7 +59,7 @@ public final class AdbStream: @unchecked Sendable {
         try data.withUnsafeMutableBytes { raw in
             var got = 0
             while got < count {
-                let n = Darwin.read(fd, raw.baseAddress! + got, count - got)
+                let n = systemRead(fd, raw.baseAddress! + got, count - got)
                 guard n > 0 else { throw PhoneError("the phone closed the connection") }
                 got += n
             }
@@ -61,14 +69,24 @@ public final class AdbStream: @unchecked Sendable {
 
     public func readToEnd() -> Data {
         var all = Data(), chunk = [UInt8](repeating: 0, count: 16384)
-        while case let n = Darwin.read(fd, &chunk, chunk.count), n > 0 { all.append(contentsOf: chunk[0..<n]) }
+        while case let n = systemRead(fd, &chunk, chunk.count), n > 0 { all.append(contentsOf: chunk[0..<n]) }
+        return all
+    }
+
+    /// Everything up to the end, or nil if it is more than expected.
+    public func readToEnd(atMost limit: Int) -> Data? {
+        var all = Data()
+        while let more = readSome() {
+            all.append(more)
+            if all.count > limit { return nil }
+        }
         return all
     }
 
     /// Whatever arrives next; nil at the end.
     public func readSome() -> Data? {
         var chunk = [UInt8](repeating: 0, count: 4096)
-        let n = Darwin.read(fd, &chunk, chunk.count)
+        let n = systemRead(fd, &chunk, chunk.count)
         return n > 0 ? Data(chunk[0..<n]) : nil
     }
 
@@ -76,7 +94,7 @@ public final class AdbStream: @unchecked Sendable {
         try data.withUnsafeBytes { raw in
             var sent = 0
             while sent < raw.count {
-                let n = Darwin.write(fd, raw.baseAddress! + sent, raw.count - sent)
+                let n = systemWrite(fd, raw.baseAddress! + sent, raw.count - sent)
                 guard n > 0 else { throw PhoneError("adb closed the connection") }
                 sent += n
             }
@@ -93,10 +111,22 @@ public enum Adb {
     public static func connect() throws -> AdbStream {
         if let stream = try? AdbStream() { return stream }
         let home = NSHomeDirectory()
+        #if os(Linux)
+        let places = ["/usr/bin/adb", "/usr/local/bin/adb", home + "/Android/Sdk/platform-tools/adb", "/opt/android-sdk/platform-tools/adb"]
+        let hint = "Install it with your package manager: android-tools (Arch, Fedora) or adb (Debian, Ubuntu)"
+        #else
         let places = ["/opt/homebrew/bin/adb", "/usr/local/bin/adb", home + "/Library/Android/sdk/platform-tools/adb"]
+        let hint = "Install it with: brew install android-platform-tools"
+        #endif
         guard let adb = places.first(where: FileManager.default.isExecutableFile(atPath:)) else {
-            throw PhoneError("adb not found. Install it with: brew install android-platform-tools")
+            throw PhoneError("adb not found. \(hint)")
         }
+        #if os(Linux)
+        // Foundation's Process waits until everything it handed down is closed, and the adb server stays.
+        var status: Int32 = 0
+        guard let child = spawnProcess([adb, "start-server"], flags: 0, log: "/dev/null") else { throw PhoneError("cannot run adb") }
+        while waitpid(child, &status, 0) < 0, errno == EINTR {}
+        #else
         let p = Process()
         p.executableURL = URL(fileURLWithPath: adb)
         p.arguments = ["start-server"]
@@ -104,6 +134,7 @@ public enum Adb {
         p.standardError = FileHandle.nullDevice
         try p.run()
         p.waitUntilExit()
+        #endif
         return try AdbStream()
     }
 

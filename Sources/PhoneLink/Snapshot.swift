@@ -1,3 +1,4 @@
+#if os(macOS)
 import CoreMedia
 import Foundation
 import ImageIO
@@ -49,3 +50,4 @@ public enum Snapshot {
         return image
     }
 }
+#endif

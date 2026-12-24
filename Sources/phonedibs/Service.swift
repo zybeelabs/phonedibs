@@ -12,7 +12,9 @@ final class Service: @unchecked Sendable {
     let changed = NSCondition()
     var broker: Broker
     var grants = Grants()
+    #if os(macOS)
     let kvm = KVMLink()
+    #endif
     private var saved: Saved
     private var connections = 0
     private var lastSeen = uptime()
@@ -32,11 +34,17 @@ final class Service: @unchecked Sendable {
         guard lstat(paths.home, &folder) == 0, folder.st_mode & S_IFMT == S_IFDIR, folder.st_uid == getuid(), chmod(paths.home, 0o700) == 0
         else { fatalError("\(paths.home) is not a folder of this user") }
         var none = rlimit(rlim_cur: 0, rlim_max: 0)
-        setrlimit(RLIMIT_CORE, &none)  // no memory dumps with passwords in them
+        // no memory dumps with passwords in them
+        #if os(Linux)
+        setrlimit(__rlimit_resource_t(RLIMIT_CORE.rawValue), &none)
+        #else
+        setrlimit(RLIMIT_CORE, &none)
+        #endif
         let lock = open(paths.lock, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else { return false }
         unlink(paths.socket)
-        let server = socket(AF_UNIX, SOCK_STREAM, 0)
+        let server = streamSocket(AF_UNIX)
+        _ = fcntl(server, F_SETFD, FD_CLOEXEC)  // an adb server started from here must not keep it
         guard var a = address(paths.socket) else { fatalError("socket path too long: \(paths.socket)") }
         let size = socklen_t(MemoryLayout<sockaddr_un>.size)
         let bound = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(server, $0, size) } }
@@ -46,8 +54,7 @@ final class Service: @unchecked Sendable {
             while true {
                 let fd = accept(server, nil, nil)
                 guard fd >= 0 else { continue }
-                var uid: uid_t = 0, gid: gid_t = 0
-                guard getpeereid(fd, &uid, &gid) == 0, uid == getuid() else { close(fd); continue }
+                guard isOwn(fd) else { close(fd); continue }
                 _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
                 Thread.detachNewThread { autoreleasepool { self.serve(fd) } }
             }
@@ -58,7 +65,7 @@ final class Service: @unchecked Sendable {
             update()
             if connections > 0 || broker.lease != nil || !broker.queue.isEmpty || broker.takenOverAt != nil { lastSeen = uptime() }
             if uptime() - lastSeen > idleExit { break }
-            changed.wait(until: Date() + 1)
+            _ = changed.wait(until: Date() + 1)
         }
         unlink(paths.socket)
         changed.unlock()
@@ -70,7 +77,7 @@ final class Service: @unchecked Sendable {
     private func followTouches() {
         while true {
             changed.lock()
-            while connections == 0, broker.lease == nil, broker.queue.isEmpty { changed.wait(until: Date() + 5) }
+            while connections == 0, broker.lease == nil, broker.queue.isEmpty { _ = changed.wait(until: Date() + 5) }
             changed.unlock()
             if let phone = try? Adb.phones().first, let touches = try? TouchSensor.open(phone.serial) {
                 var rest = ""
@@ -138,7 +145,7 @@ final class Service: @unchecked Sendable {
             let now = "\(broker.lease?.generation ?? 0) \(broker.lease?.steps ?? []) \(broker.queue.map { "\($0.client.id)\($0.connections)" }) \(broker.takenOverAt ?? 0) \(Int(broker.resumeAt ?? 0)) \(grants.asks.map(\.id))"
             if now != last, !line.send(Reply(.ok, status: Status(broker, asks: grants.asks, now: uptime()))) { return }
             last = now
-            changed.wait(until: Date() + 1)
+            _ = changed.wait(until: Date() + 1)
         }
     }
 
@@ -160,7 +167,7 @@ final class Service: @unchecked Sendable {
             }
             let left = deadline - uptime()
             if left <= 0 { return Reply(.busy, explain(c)) }
-            changed.wait(until: Date() + min(left, 0.5))
+            _ = changed.wait(until: Date() + min(left, 0.5))
         }
     }
 
@@ -182,7 +189,7 @@ final class Service: @unchecked Sendable {
                 paused.toggle()
                 _ = line.send(Reply(paused ? .paused : .resumed))
             }
-            changed.wait(until: Date() + 0.1)
+            _ = changed.wait(until: Date() + 0.1)
         }
     }
 

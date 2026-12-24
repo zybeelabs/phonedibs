@@ -112,7 +112,12 @@ public extension Data {
     /// Readable by this user only, from the first byte on.
     func writePrivately(to path: String) throws {
         let part = "\(path).\(getpid()).part"
-        guard FileManager.default.createFile(atPath: part, contents: self, attributes: [.posixPermissions: 0o600]), rename(part, path) == 0 else {
+        #if os(Linux)
+        let created = createPrivately(part, self)
+        #else
+        let created = FileManager.default.createFile(atPath: part, contents: self, attributes: [.posixPermissions: 0o600])
+        #endif
+        guard created, rename(part, path) == 0 else {
             unlink(part)
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: path])
         }
@@ -132,7 +137,7 @@ public final class Line: @unchecked Sendable {
     deinit { close(fd) }
 
     /// Ends a blocked `receive` in another thread.
-    public func stop() { shutdown(fd, SHUT_RDWR) }
+    public func stop() { shutdown(fd, Int32(SHUT_RDWR)) }
 
     public func send(_ value: some Encodable) -> Bool {
         guard var data = try? JSONEncoder().encode(value) else { return false }

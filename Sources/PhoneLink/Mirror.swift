@@ -1,3 +1,4 @@
+#if os(macOS)
 import CoreMedia
 import Foundation
 
@@ -114,3 +115,4 @@ enum H264 {
         return sample
     }
 }
+#endif
