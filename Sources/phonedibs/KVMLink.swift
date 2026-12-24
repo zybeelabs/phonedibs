@@ -1,3 +1,4 @@
+#if os(macOS)
 import PhoneDibsCore
 import Foundation
 import PhoneLink
@@ -133,3 +134,4 @@ extension Service {
 
 /// Enough of a fingerprint to compare by eye.
 func short(_ mark: String) -> String { mark.prefix(16).enumerated().map { $0 > 0 && $0 % 4 == 0 ? " \($1)" : "\($1)" }.joined().uppercased() }
+#endif

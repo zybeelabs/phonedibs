@@ -16,7 +16,7 @@ public struct Paths: Sendable {
 
     func dial() -> Line? {
         guard var a = address(socket) else { return nil }
-        let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        let fd = streamSocket(AF_UNIX)
         let size = socklen_t(MemoryLayout<sockaddr_un>.size)
         let ok = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, size) } }
         if ok == 0 { _ = fcntl(fd, F_SETFD, FD_CLOEXEC); return Line(fd: fd) }
@@ -38,7 +38,7 @@ public struct Paths: Sendable {
     }
 }
 
-/// Nil when the path does not fit into a Unix socket address (104 bytes on macOS).
+/// Nil when the path does not fit into a Unix socket address (104 bytes on macOS, 108 on Linux).
 public func address(_ path: String) -> sockaddr_un? {
     var a = sockaddr_un()
     a.sun_family = sa_family_t(AF_UNIX)
@@ -49,7 +49,11 @@ public func address(_ path: String) -> sockaddr_un? {
 }
 
 public func spawnProcess(_ argv: [String], flags: Int32, log: String? = nil) -> pid_t? {
+    #if os(Linux)
+    var attributes = posix_spawnattr_t(), actions = posix_spawn_file_actions_t()
+    #else
     var attributes: posix_spawnattr_t?, actions: posix_spawn_file_actions_t?
+    #endif
     posix_spawnattr_init(&attributes)
     posix_spawn_file_actions_init(&actions)
     defer { posix_spawnattr_destroy(&attributes); posix_spawn_file_actions_destroy(&actions) }

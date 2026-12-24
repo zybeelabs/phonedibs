@@ -1,3 +1,4 @@
+#if os(macOS)
 import PhoneDibsCore
 import Foundation
 import LocalAuthentication
@@ -96,3 +97,4 @@ enum Presence {
         #endif
     }
 }
+#endif

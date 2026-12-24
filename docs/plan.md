@@ -27,6 +27,7 @@ Not confirmed yet:
 - The pause on touch has only been tested with made-up sensor lines, not with a real finger.
 - PiKVM has only been tested against an imitation.
 - `phonedibs kvm heal` works up to Android's question about the network, where it stops on purpose. A run after a real restart of the phone is missing.
+- On Linux, the pause on touch has only been tried against an imitation of adb.
 - The public skill has not been tried by an agent yet.
 
 Known gaps:
@@ -44,6 +45,7 @@ Before the first release: an independent security review, automatic tests on Git
 | Android | 11 and later, USB and Wi-Fi | 8 to 10 over USB |
 | KVM | GL.iNet Comet | PiKVM V3/V4 until an owner has confirmed it |
 | macOS | 15 and later, Apple silicon | Intel |
+| Linux | | The command without app, `read`, logins and KVM; x86-64 |
 
 A KVM needs a phone with video output over USB-C. With one, the picture always comes over HDMI (0.8 s for a picture instead of 1.3 s in our tests); `phonedibs shot --sharp` still asks the phone itself. Without a KVM the picture comes from [scrcpy](https://github.com/Genymobile/scrcpy).
 

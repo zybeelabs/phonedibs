@@ -1,3 +1,4 @@
+#if os(macOS)
 import CoreMedia
 import CryptoKit
 import Foundation
@@ -207,3 +208,4 @@ extension KVM: URLSessionDelegate, URLSessionTaskDelegate {
         completionHandler(nil)
     }
 }
+#endif

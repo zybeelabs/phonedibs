@@ -2,6 +2,7 @@ import PhoneDibsCore
 import Foundation
 import PhoneLink
 
+#if os(macOS)
 let usage = """
 phonedibs: a phone for your agents
 
@@ -29,6 +30,28 @@ phonedibs: a phone for your agents
 
 Exit codes: 69 service unreachable, 70 phone lost while running, 75 not run because still waiting
 """
+#else
+let usage = """
+phonedibs: a phone for your agents
+
+  phonedibs status [--json]          who has the phone, who waits
+  phonedibs exec [--] COMMAND ...    wait for the phone, run COMMAND, keep others out meanwhile
+  phonedibs acquire                  wait for the phone and keep it between commands
+  phonedibs release                  done; the next one may go
+  phonedibs shot FILE.png            picture of the screen; needs no turn
+  phonedibs pause / phonedibs resume      agents stop where they are / go on
+  phonedibs kick                     take the phone away from the current agent
+  phonedibs skill                    instructions for an agent
+  phonedibs check                    is it really a phone of their own?
+
+  --as NAME      tells subagents of one session apart
+  --wait SECONDS how long to wait, 90 by default
+
+Not on Linux yet: setup, read, vault, fill, kvm
+
+Exit codes: 69 service unreachable, 70 phone lost while running, 75 not run because still waiting
+"""
+#endif
 
 func fail(_ message: String, _ code: Int32) -> Never {
     FileHandle.standardError.write(Data("phonedibs: \(message)\n".utf8))
@@ -101,13 +124,16 @@ func resource(_ name: String, source: String) throws -> Data {
     return data
 }
 
+#if os(macOS)
 func videoServer() throws -> Data { try resource("scrcpy-server", source: "vendor/scrcpy-server") }
+#endif
 
 func answer(_ reply: Reply) {
     guard reply.event == .ok else { fail(reply.message ?? "failed", reply.event == .busy ? 75 : reply.event == .revoked ? 70 : 1) }
     if let text = reply.message, !text.isEmpty { print(text) }
 }
 
+#if os(macOS)
 func vault(_ words: [String]) {
     var words = words[...]
     let verb = words.popFirst() ?? "list", what = words.popFirst() ?? ""
@@ -150,6 +176,7 @@ func hiddenLine(_ prompt: String) -> String {
     return String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     #endif
 }
+#endif
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.isEmpty ? "help" : arguments.removeFirst()
@@ -176,6 +203,7 @@ while let word = arguments.first {
     arguments.removeFirst()
 }
 arguments = rest
+#if os(macOS)
 // Through the link in the terminal, macOS would take us for another program and prepare text recognition anew (30 s).
 if command == "read" || command == "warmup" || (command == "kvm" && ["read", "heal"].contains(arguments.first)) {
     let real = URL(fileURLWithPath: service).resolvingSymlinksInPath().path
@@ -184,6 +212,8 @@ if command == "read" || command == "warmup" || (command == "kvm" && ["read", "he
         execv(real, &all)
     }
 }
+#endif
+
 let me = caller(as: name, claudePID: environment["CLAUDE_PID"].flatMap(Int32.init))
 
 switch command {
@@ -197,6 +227,7 @@ case "acquire":
     let reply = ask(Request(.acquire, client: me, wait: wait))
     guard reply.event == .granted else { fail(reply.message ?? "not granted", 75) }
     print("yours, \(me.id)")
+#if os(macOS)
 case "fill":
     guard let entry = arguments.first, !entry.hasPrefix("-") else { fail("fill needs the name of an entry", 2) }
     var r = Request(.fill, client: me, wait: wait)
@@ -221,6 +252,9 @@ case "setup":
     _ = spawnProcess(["/usr/bin/open", "-n", app, "--args", arguments.first == "kvm" ? "--setup-kvm" : "--setup"], flags: 0)
 case "warmup": Reader.warmUp()
 case "kvm": kvmCommand(arguments, wait: wait)
+#else
+case "vault", "fill", "read", "kvm", "setup": fail("\(command) is not available on Linux: \(missing[command] ?? "")", 1)
+#endif
 case "check":
     do {
         guard let phone = try Adb.phones().first else { fail("no phone connected", 69) }
@@ -234,7 +268,12 @@ case "skill":
 case "shot":
     guard let file = arguments.first else { fail("shot needs a file", 2) }
     do {
+        #if os(macOS)
         try Snapshot.png(try screen(sharp: arguments.contains("--sharp"))).writePrivately(to: file)
+        #else
+        guard let phone = try Adb.phones().first else { fail("no phone connected", 69) }
+        try Screencap.png(phone.serial).writePrivately(to: file)
+        #endif
         print(file)
     } catch { fail(error.localizedDescription, 1) }
 case "release": _ = ask(Request(.release, client: me)); print("released")

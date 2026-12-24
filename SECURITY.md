@@ -29,6 +29,15 @@ Please write to [hello@zybee.ai](mailto:hello@zybee.ai) and do not open a public
 - **Whoever controls the KVM controls the phone.** Give the KVM a strong password of its own and do not expose it to the internet.
 - **Questions of the phone stay yours.** If Android asks whether to allow debugging on a new network, PhoneDibs stops and tells you.
 
+## Linux
+
+The Linux version has the queue and the picture, and refuses everything that needs a password:
+
+- **No stored logins.** On a Mac, the Keychain keeps other programs of the same user away from an entry. The usual keyrings on Linux generally give an unlocked entry to any program of the user, agents included. Until there is a better place, `vault` and `fill` do not exist there.
+- **No KVM.** Checking its certificate on the same connection, before the password is sent, is written for macOS only.
+- **The picture** comes from Android's own `screencap`; nothing is copied to the phone.
+- The service asks the kernel who is connecting, as on a Mac.
+
 ## What remains
 
 An agent that controls the phone could uncover a password after it was typed, for example with the eye symbol next to the field or through Chrome's developer tools. PhoneDibs also trusts that an installed app is genuine. **Store test accounts only.**

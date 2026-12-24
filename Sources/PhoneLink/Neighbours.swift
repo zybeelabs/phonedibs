@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 /// Devices on the Mac's own local networks that answer on port 443. Only the /24 around the Mac, only when asked to.
@@ -68,3 +69,4 @@ public enum Neighbours {
         return error == EHOSTUNREACH && DispatchTime.now().uptimeNanoseconds - start < 100_000_000 ? .blocked : .no
     }
 }
+#endif

@@ -22,6 +22,10 @@ phonedibs release --as checkout-417
 
 Know several steps in advance? Put them into one script and run that with a single `phonedibs exec`. Every separate call costs you seconds.
 
+## On Linux
+
+`phonedibs read`, `fill`, `vault`, `kvm` and `setup` do not exist there yet, and there is no menu bar. Use `phonedibs shot` and `uiautomator dump` instead of `read`. If something needs a login, ask the user to sign in on the phone.
+
 ## Finding your way
 
 - See: `phonedibs shot FILE.png`, then read the picture. Coordinates in it are the ones `adb shell input tap X Y` expects.

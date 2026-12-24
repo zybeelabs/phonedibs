@@ -59,7 +59,9 @@ idle)
   [ $b -eq 0 ] && ok "a forgotten phone moves on by itself"; bad "exit $b" ;;
 memory)
   for _ in $(seq 200); do "$phonedibs" status >/dev/null; done; sleep 1
-  kb=$(footprint -p "$(lsof -t h/lock | head -1)" | awk '/Footprint:/{for(i=1;i<NF;i++) if($i=="Footprint:"){v=$(i+1); if($(i+2)=="MB") v*=1024; print int(v); exit}}')
+  pid=$(lsof -t h/lock | head -1)
+  if [ "$(uname)" = Linux ]; then kb=$(awk '/^(Private_Dirty|Swap):/{s+=$2} END{print s}' "/proc/$pid/smaps_rollup")  # the nearest to a footprint
+  else kb=$(footprint -p "$pid" | awk '/Footprint:/{for(i=1;i<NF;i++) if($i=="Footprint:"){v=$(i+1); if($(i+2)=="MB") v*=1024; print int(v); exit}}'); fi
   [ -n "$kb" ] && [ "$kb" -le 15360 ] && ok "service uses $((kb / 1024)).$((kb % 1024 * 10 / 1024)) MB after 200 calls"; bad "service uses ${kb:-?} KB" ;;
 *) bad "unknown check" ;;
 esac

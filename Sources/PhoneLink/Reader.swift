@@ -1,3 +1,4 @@
+#if os(macOS)
 import CoreGraphics
 import CoreMedia
 import CoreText
@@ -82,3 +83,4 @@ public struct KVMPicture {
         return c.makeImage() ?? image
     }
 }
+#endif

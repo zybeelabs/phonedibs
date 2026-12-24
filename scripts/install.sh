@@ -1,7 +1,8 @@
 #!/bin/sh
-# Builds PhoneDibs, puts it into /Applications and makes `phonedibs` available in the terminal.
+# On Linux: scripts/install-linux.sh. On a Mac: builds PhoneDibs, puts it into /Applications and makes `phonedibs` available in the terminal.
 set -eu
 cd "$(dirname "$0")/.."
+[ "$(uname)" = Linux ] && exec scripts/install-linux.sh
 scripts/bundle.sh
 app=/Applications/PhoneDibs.app
 if [ -e "$app" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist" 2>/dev/null)" != ai.zybee.phonedibs ]; then
